@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { Pencil, Search } from "lucide-react";
 import ErpSalesPdfButton from "./ErpSalesPdfButton";
 
 function fmtMoney(value) {
@@ -153,9 +153,11 @@ export default function ErpDocumentListView({
                       {editHrefBase ? (
                         <Link
                           href={`${editHrefBase}/${row.id}`}
-                          className="text-sm font-semibold text-blue-700 transition hover:text-blue-900"
+                          aria-label="Belgeyi düzenle"
+                          title="Belgeyi düzenle"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-blue-700 transition hover:bg-blue-50 hover:text-blue-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                         >
-                          Duzenle
+                          <Pencil size={16} aria-hidden="true" />
                         </Link>
                       ) : (
                         "-"
