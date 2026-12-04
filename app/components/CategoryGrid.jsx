@@ -115,7 +115,7 @@ export default function CategoryGrid({ selectedGroup, searchTerm = "" }) {
     const imageNames = Array.isArray(product?.image_names)
       ? product.image_names.filter(Boolean)
       : [];
-    const imageName = imageNames[0] || String(product?.imageBase || "").trim();
+    const imageName = imageNames[0] || (!product?.imageOrderManaged && String(product?.imageBase || "").trim());
 
     return imageName ? getFirebaseImageUrl(imageName) : PLACEHOLDER_IMAGE;
   };

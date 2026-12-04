@@ -86,7 +86,7 @@ function getImageUrl(product) {
     ensureImageExtension(product?.sku) ||
     ensureImageExtension(product?.manufacturerCode) ||
     ensureImageExtension(product?.id);
-  const imageName = imageNames[0] || fallbackImageName;
+  const imageName = imageNames[0] || (!product?.imageOrderManaged && fallbackImageName);
   if (!imageName) return null;
 
   return `https://firebasestorage.googleapis.com/v0/b/${STORAGE_BUCKET}/o/product_images%2F${encodeURIComponent(

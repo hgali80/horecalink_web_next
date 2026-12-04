@@ -118,7 +118,7 @@ export function normalizeProduct(doc) {
   const imageNames = normalizeArray(data.image_names);
   const fallbackImageBase = cleanText(data.imageBase);
   const normalizedImageNames =
-    imageNames.length || !fallbackImageBase
+    imageNames.length || data.imageOrderManaged || !fallbackImageBase
       ? imageNames
       : normalizeArray(fallbackImageBase)
           .map((item) => (/\.[a-z0-9]+$/i.test(item) ? item : `${item}.jpg`));

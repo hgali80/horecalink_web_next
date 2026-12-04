@@ -1,4 +1,11 @@
 import { NextResponse } from "next/server";
+import { FieldValue } from "firebase-admin/firestore";
+import {
+  buildProductImageIndex,
+  getStoredProductImageNames,
+  mergeDiscoveredProductImageNames,
+} from "@/app/lib/productImageNames.mjs";
+import { revalidatePublicProductPages } from "@/app/lib/server/productPageCache";
 
 import {
   authorizeAdminRequest,
@@ -80,56 +87,66 @@ export async function DELETE(request, context) {
           .filter(Boolean)
       )
     );
-    const invalidName = imageNames.find(
-      (filename) => !belongsToProduct(filename, stems)
-    );
-
-    if (invalidName) {
-      return NextResponse.json(
-        { error: `Fotoğraf bu ürüne ait değil: ${invalidName}` },
-        { status: 400 }
-      );
-    }
-
-    const currentImageNames = Array.isArray(product.image_names)
-      ? product.image_names.map(cleanText).filter(Boolean)
-      : [];
-    const stillReferenced = imageNames.find((name) =>
-      currentImageNames.includes(name)
-    );
-
-    if (stillReferenced) {
-      return NextResponse.json(
-        { error: "Fotoğraf ürün kaydından henüz kaldırılmamış." },
-        { status: 409 }
-      );
-    }
-
-    for (const imageName of imageNames) {
-      const otherProduct = await authorization.adminDb
-        .collection("products")
-        .where("image_names", "array-contains", imageName)
-        .limit(1)
-        .get();
-
-      if (!otherProduct.empty) {
-        return NextResponse.json(
-          { error: `Fotoğraf başka bir ürün tarafından kullanılıyor: ${imageName}` },
-          { status: 409 }
-        );
-      }
-    }
-
     const { adminStorage } = getAdminServices();
     const bucket = adminStorage.bucket();
+    const listOptions = { includeFallback: false };
+    const storedNames = getStoredProductImageNames(product, listOptions);
+    let legacyNames = [];
+    if (!product.imageOrderManaged) {
+      const groups = await Promise.all(stems.map(async (stem) => {
+        const [[primary], [numbered]] = await Promise.all([
+          bucket.getFiles({ prefix: `${IMAGE_FOLDER}${stem}.` }),
+          bucket.getFiles({ prefix: `${IMAGE_FOLDER}${stem}-` }),
+        ]);
+        return [...primary, ...numbered].map((file) => file.name.slice(IMAGE_FOLDER.length));
+      }));
+      legacyNames = mergeDiscoveredProductImageNames(
+        { ...product, id },
+        buildProductImageIndex(groups.flat()),
+        listOptions
+      ).filter((name) => !storedNames.includes(name));
+    }
 
-    await Promise.all(
-      imageNames.map((imageName) =>
-        bucket.file(`${IMAGE_FOLDER}${imageName}`).delete({ ignoreNotFound: true })
-      )
+    const invalidName = imageNames.find((name) =>
+      name.includes("/") || name.includes("\\") ||
+      (!storedNames.includes(name) && !legacyNames.includes(name) && !belongsToProduct(name, stems))
     );
+    if (invalidName) {
+      return NextResponse.json({ error: "Fotoğraf bu ürüne ait değil." }, { status: 400 });
+    }
 
-    return NextResponse.json({ ok: true, deleted: imageNames });
+    const retained = [];
+    for (const imageName of imageNames) {
+      const references = await authorization.adminDb.collection("products")
+        .where("image_names", "array-contains", imageName)
+        .limit(2)
+        .get();
+      if (references.docs.some((snap) => snap.id !== id)) {
+        retained.push(imageName);
+        continue;
+      }
+
+      // A repeat request can finish the Firestore update if the file is already gone.
+      await bucket.file(`${IMAGE_FOLDER}${imageName}`).delete({ ignoreNotFound: true });
+    }
+
+    const updated = await authorization.adminDb.runTransaction(async (transaction) => {
+      const latest = await transaction.get(productRef);
+      if (!latest.exists) throw new Error("Ürün silme işlemi sırasında kaldırıldı.");
+      const data = latest.data();
+      const names = getStoredProductImageNames(data, listOptions);
+      const currentNames = data.imageOrderManaged ? names : [...new Set([...names, ...legacyNames])];
+      const remaining = currentNames.filter((name) => !imageNames.includes(name));
+      transaction.update(productRef, {
+        image_names: remaining,
+        imageOrderManaged: true,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      return { previousImageNames: names, imageNames: remaining };
+    });
+
+    revalidatePublicProductPages();
+    return NextResponse.json({ ok: true, retained, ...updated });
   } catch (error) {
     console.error("Product image delete error:", error);
     return NextResponse.json(

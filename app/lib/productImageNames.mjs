@@ -8,12 +8,13 @@ function withExtension(value) {
   return !text || /\.[a-z0-9]+$/i.test(text) ? text : `${text}.jpg`;
 }
 
-export function getStoredProductImageNames(product) {
+export function getStoredProductImageNames(product, { includeFallback = true } = {}) {
   const names = Array.isArray(product?.image_names)
     ? product.image_names : cleanText(product?.image_names).split(/[\n,;]+/);
   const stored = names.map(withExtension).filter(Boolean);
+  if (stored.length || product?.imageOrderManaged || !includeFallback) return [...new Set(stored)];
   const fallback = cleanText(product?.imageBase).split(/[\n,;]+/).map(withExtension).filter(Boolean);
-  return [...new Set(stored.length ? stored : fallback)];
+  return [...new Set(fallback)];
 }
 
 export function getProductImageStems(product) {
@@ -41,8 +42,8 @@ export function buildProductImageIndex(filenames) {
   return index;
 }
 
-export function mergeDiscoveredProductImageNames(product, index) {
+export function mergeDiscoveredProductImageNames(product, index, options) {
   const discovered = getProductImageStems(product).flatMap(stem =>
     (index.get(stem) || []).map(item => item.name));
-  return [...new Set([...getStoredProductImageNames(product), ...discovered])];
+  return [...new Set([...getStoredProductImageNames(product, options), ...discovered])];
 }

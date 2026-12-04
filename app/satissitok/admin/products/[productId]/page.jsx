@@ -1,17 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Home,
+  GripVertical,
   Save,
   UploadCloud,
 } from "lucide-react";
 import { ref, getDownloadURL, listAll } from "firebase/storage";
 
 import { auth, storage } from "@/firebase";
+import { buildProductImageIndex, getStoredProductImageNames, mergeDiscoveredProductImageNames } from "@/app/lib/productImageNames.mjs";
 import { useLang } from "@/app/context/LanguageContext";
 import {
   getProduct,
@@ -84,65 +87,6 @@ function stringifyMeta(value) {
   }
 }
 
-function cleanText(value) {
-  return (value ?? "").toString().trim();
-}
-
-function ensureImageExtension(value) {
-  const text = cleanText(value);
-  if (!text) return "";
-  return /\.[a-z0-9]+$/i.test(text) ? text : `${text}.jpg`;
-}
-
-function toImageStem(value) {
-  return ensureImageExtension(value).replace(/\.[a-z0-9]+$/i, "");
-}
-
-function escapeRegex(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function getImageSortOrder(filename, stem) {
-  const exactPattern = new RegExp(`^${escapeRegex(stem)}\\.[a-z0-9]+$`, "i");
-  if (exactPattern.test(filename)) return 0;
-
-  const numberedMatch = filename.match(
-    new RegExp(`^${escapeRegex(stem)}-(\\d+)\\.[a-z0-9]+$`, "i")
-  );
-
-  if (!numberedMatch) return Number.MAX_SAFE_INTEGER;
-  return Number(numberedMatch[1]);
-}
-
-function sortImageNamesByStem(names, stems) {
-  const preferredStem = stems.find(Boolean) || "";
-
-  return [...names].sort((a, b) => {
-    const aOrder = getImageSortOrder(a, preferredStem);
-    const bOrder = getImageSortOrder(b, preferredStem);
-
-    if (aOrder !== bOrder) return aOrder - bOrder;
-    return a.localeCompare(b, "tr");
-  });
-}
-
-function getCandidateImageStems(form, productId) {
-  return Array.from(
-    new Set(
-      [
-        productId,
-        form?.stock_code,
-        form?.sku,
-        form?.manufacturerCode,
-        form?.imageBase,
-        form?.id,
-      ]
-        .map((value) => toImageStem(value))
-        .filter(Boolean)
-    )
-  );
-}
-
 function buildInitialForm(product) {
   return {
     id: product.id ?? "",
@@ -171,7 +115,7 @@ function buildInitialForm(product) {
     binding_codes: Array.isArray(product.binding_codes)
       ? product.binding_codes.join(",")
       : (product.binding_codes ?? ""),
-    image_names: Array.isArray(product.image_names) ? product.image_names : [],
+    image_names: getStoredProductImageNames(product, { includeFallback: false }),
     imageBase: product.imageBase ?? product.sku ?? "",
     brand: product.brand ?? "",
     unit: product.unit ?? "",
@@ -212,6 +156,7 @@ export default function ProductDetailEditPage() {
   const { productId } = useParams();
   const router = useRouter();
   const fileRef = useRef(null);
+  const savedImageNames = useRef([]);
   const { t } = useLang();
 
   const [loading, setLoading] = useState(true);
@@ -222,14 +167,14 @@ export default function ProductDetailEditPage() {
   const [form, setForm] = useState(null);
   const [imagePreviews, setImagePreviews] = useState([]);
   const [previewLoading, setPreviewLoading] = useState(false);
-  const [pendingImageDeletions, setPendingImageDeletions] = useState([]);
+  const deleteDialog = useRef(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const [dragging, setDragging] = useState(false);
   const [saveInfo, setSaveInfo] = useState("");
-  const formId = form?.id;
-  const formImageBase = form?.imageBase;
-  const formImageNames = form?.image_names;
-  const formManufacturerCode = form?.manufacturerCode;
-  const formSku = form?.sku;
-  const formStockCode = form?.stock_code;
+  const previewKey = JSON.stringify([...(form?.image_names || [])].sort());
+  const imageBusy = loading || previewLoading || working || uploading || deleting;
 
   function set(k, v) {
     setForm((s) => ({ ...s, [k]: v }));
@@ -250,8 +195,21 @@ export default function ProductDetailEditPage() {
           return;
         }
 
-        setForm(buildInitialForm(product));
-        setPendingImageDeletions([]);
+        const initialForm = buildInitialForm(product);
+        savedImageNames.current = initialForm.image_names;
+        if (!product.imageOrderManaged) {
+          try {
+            const { items } = await listAll(ref(storage, "product_images"));
+            initialForm.image_names = mergeDiscoveredProductImageNames(
+              { ...product, id: productId },
+              buildProductImageIndex(items.map((item) => item.name)),
+              { includeFallback: false }
+            );
+          } catch {
+            // The stored list is still available when Storage listing is denied.
+          }
+        }
+        if (alive) setForm(initialForm);
       } catch (e) {
         if (!alive) return;
         setErr(e?.message || "Yükleme hatası.");
@@ -269,62 +227,12 @@ export default function ProductDetailEditPage() {
     let alive = true;
 
     async function loadPreviewUrls() {
-      const names = Array.isArray(formImageNames)
-        ? formImageNames.map((name) => ensureImageExtension(name)).filter(Boolean)
-        : [];
+      const names = JSON.parse(previewKey);
 
       try {
         setPreviewLoading(true);
-
-        const stems = getCandidateImageStems(
-          {
-            id: formId,
-            imageBase: formImageBase,
-            manufacturerCode: formManufacturerCode,
-            sku: formSku,
-            stock_code: formStockCode,
-          },
-          productId
-        );
-        let storageItems = { items: [] };
-        if (stems.length) {
-          try {
-            storageItems = await listAll(ref(storage, "product_images"));
-          } catch {
-            storageItems = { items: [] };
-          }
-        }
-        const discoveredGroups = stems.map((stem) => {
-          const pattern = new RegExp(
-            `^${escapeRegex(stem)}(?:-(\\d+))?\\.[a-z0-9]+$`,
-            "i"
-          );
-
-          return storageItems.items
-            .map((item) => item.name)
-            .filter((itemName) => pattern.test(itemName));
-        });
-
-        const mergedNames = sortImageNamesByStem(
-          Array.from(new Set([...names, ...discoveredGroups.flat()])),
-          stems
-        );
-
-        if (!mergedNames.length) {
-          if (!alive) return;
-          setImagePreviews([]);
-          return;
-        }
-
-        if (alive && (
-          mergedNames.length !== names.length ||
-          mergedNames.some((name, index) => name !== names[index])
-        )) {
-          set("image_names", mergedNames);
-        }
-
         const results = await Promise.all(
-          mergedNames.map(async (name) => {
+          names.map(async (name) => {
             try {
               const fileRef = ref(storage, `product_images/${name}`);
               const url = await getDownloadURL(fileRef);
@@ -352,18 +260,10 @@ export default function ProductDetailEditPage() {
     return () => {
       alive = false;
     };
-  }, [
-    formId,
-    formImageBase,
-    formImageNames,
-    formManufacturerCode,
-    formSku,
-    formStockCode,
-    productId,
-  ]);
+  }, [previewKey]);
 
   async function onUploadPhotos() {
-    if (!form) return;
+    if (!form || imageBusy) return;
 
     setErr("");
     setUploadInfo(null);
@@ -394,87 +294,88 @@ export default function ProductDetailEditPage() {
     }
   }
 
-  function removeImageName(name) {
-    const cleanName = (name || "").toString().trim();
-    if (!cleanName) return;
-
-    setPendingImageDeletions((current) =>
-      current.includes(cleanName) ? current : [...current, cleanName]
-    );
+  function movePhoto(name, target) {
+    if (name === target || !target) return;
+    setForm((current) => {
+      const names = [...current.image_names];
+      const from = names.indexOf(name);
+      const to = names.indexOf(target);
+      if (from < 0 || to < 0) return current;
+      names.splice(from, 1);
+      names.splice(to, 0, name);
+      return { ...current, image_names: names };
+    });
     setSaveInfo("");
   }
 
-  function restoreImageName(name) {
-    setPendingImageDeletions((current) =>
-      current.filter((item) => item !== name)
-    );
-    setSaveInfo("");
+  function openDeleteDialog(photo) {
+    setDeleteTarget(photo);
+    setDeleteError("");
+    deleteDialog.current.showModal();
   }
 
-  async function deletePendingImages(imageNames) {
-    const currentUser = auth.currentUser;
-    if (!currentUser) {
-      throw new Error("Oturum bulunamadı. Lütfen tekrar giriş yapın.");
-    }
-
-    const idToken = await currentUser.getIdToken();
-    const response = await fetch(
-      `/api/admin/products/${encodeURIComponent(productId)}/images`,
-      {
-        method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${idToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ imageNames }),
+  async function deletePhoto() {
+    if (!deleteTarget || imageBusy) return;
+    const name = deleteTarget.name;
+    setDeleting(true);
+    setDeleteError("");
+    setSaveInfo("");
+    try {
+      const currentUser = auth.currentUser;
+      if (!currentUser) {
+        throw new Error("Oturum bulunamadı. Lütfen tekrar giriş yapın.");
       }
-    );
-    const result = await response.json().catch(() => ({}));
 
-    if (!response.ok) {
-      throw new Error(result?.error || "Fotoğraflar Storage alanından silinemedi.");
+      const idToken = await currentUser.getIdToken();
+      const response = await fetch(
+        `/api/admin/products/${encodeURIComponent(productId)}/images`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${idToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ imageNames: [name] }),
+        }
+      );
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(result?.error || "Fotoğraflar Storage alanından silinemedi.");
+      }
+
+      setForm((current) => ({
+        ...current,
+        image_names: current.image_names.filter((item) => item !== name),
+      }));
+      if (JSON.stringify(savedImageNames.current) === JSON.stringify(result.previousImageNames)) {
+        savedImageNames.current = result.imageNames;
+      }
+      deleteDialog.current.close();
+      setSaveInfo(result.retained?.includes(name)
+        ? "Fotoğraf üründen kaldırıldı. Başka bir ürün kullandığı için Storage’da korundu."
+        : "Fotoğraf kalıcı olarak silindi.");
+      router.refresh?.();
+    } catch (error) {
+      setDeleteError(error.message);
+    } finally {
+      setDeleting(false);
     }
-
-    return result;
   }
 
   async function onSave() {
-    if (!form) return;
+    if (!form || imageBusy) return;
 
     setErr("");
     setSaveInfo("");
 
-    const imagesToDelete = [...pendingImageDeletions];
-    const nextImageNames = (form.image_names || []).filter(
-      (name) => !imagesToDelete.includes(name)
-    );
-
-    if (imagesToDelete.length > 0) {
-      const confirmed = window.confirm(
-        `${imagesToDelete.length} fotoğraf hem üründen hem de Storage alanından kalıcı olarak silinecek. Devam edilsin mi?`
-      );
-      if (!confirmed) return;
-    }
-
     try {
       setWorking(true);
-
-      await updateProduct(productId, {
-        ...form,
-        image_names: nextImageNames,
+      await updateProduct(productId, { ...form, imageOrderManaged: true }, {
+        expectedImageNames: savedImageNames.current,
       });
-
-      if (imagesToDelete.length > 0) {
-        await deletePendingImages(imagesToDelete);
-      }
-
-      setForm((current) => ({ ...current, image_names: nextImageNames }));
-      setPendingImageDeletions([]);
-      setSaveInfo(
-        imagesToDelete.length > 0
-          ? `Ürün kaydedildi ve ${imagesToDelete.length} fotoğraf kalıcı olarak silindi.`
-          : "Ürün başarıyla kaydedildi."
-      );
+      savedImageNames.current = form.image_names;
+      setSaveInfo("Ürün başarıyla kaydedildi.");
 
       router.refresh?.();
     } catch (e) {
@@ -484,10 +385,8 @@ export default function ProductDetailEditPage() {
     }
   }
 
-  const hasImages = useMemo(
-    () => Array.isArray(form?.image_names) && form.image_names.length > 0,
-    [form?.image_names]
-  );
+  const previewsByName = new Map(imagePreviews.map((preview) => [preview.name, preview]));
+  const photoNames = form?.image_names || [];
 
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
@@ -538,7 +437,7 @@ export default function ProductDetailEditPage() {
 
             <button
               onClick={onSave}
-              disabled={working}
+              disabled={imageBusy}
               className="inline-flex items-center gap-2 rounded-lg bg-black px-4 py-2 text-white hover:bg-gray-900 disabled:opacity-60"
             >
               <Save className="h-4 w-4" />
@@ -546,91 +445,92 @@ export default function ProductDetailEditPage() {
             </button>
           </div>
 
-          <Section
-            title="Fotoğraflar"
-            description="Storage klasörü: product_images/. İsim yapısı belge anahtarına göre korunur."
-          >
-            <div className="text-xs text-gray-600">
-              <b>{productId}.jpg</b>, sonra <b>{productId}-1.jpg</b>, <b>{productId}-2.jpg</b>...
-            </div>
+          <Section title="Fotoğraflar">
+            <dialog
+              ref={deleteDialog}
+              aria-labelledby="delete-photo-title"
+              onCancel={(event) => { if (deleting) event.preventDefault(); }}
+              onClose={() => setDeleteTarget(null)}
+              className="m-auto w-[min(24rem,calc(100%-2rem))] rounded-xl border border-gray-200 bg-white p-5 text-gray-900 shadow-xl backdrop:bg-black/50"
+            >
+              <h2 id="delete-photo-title" className="text-base font-semibold">Fotoğraf silinsin mi?</h2>
+              <div className="mt-3 flex items-center gap-3">
+                {deleteTarget?.url && (
+                  <Image unoptimized width={64} height={64} src={deleteTarget.url} alt="" className="h-16 w-16 rounded-md object-cover" />
+                )}
+                <div className="min-w-0 text-sm text-gray-600">
+                  <p className="break-all font-medium text-gray-900">{deleteTarget?.name}</p>
+                  <p>Fotoğraf üründen hemen kaldırılır. Başka bir ürün kullanmıyorsa Storage’dan da kalıcı olarak silinir.</p>
+                </div>
+              </div>
+              {deleteError && <p role="alert" className="mt-3 text-sm text-red-700">{deleteError}</p>}
+              <div className="mt-5 flex justify-end gap-2">
+                <button type="button" autoFocus disabled={deleting} onClick={() => deleteDialog.current.close()}
+                  className="rounded-lg border px-3 py-2 text-sm disabled:opacity-60">Vazgeç</button>
+                <button type="button" disabled={deleting} onClick={deletePhoto}
+                  className="rounded-lg bg-red-700 px-3 py-2 text-sm text-white disabled:opacity-60">
+                  {deleting ? "Siliniyor…" : "Kalıcı olarak sil"}
+                </button>
+              </div>
+            </dialog>
 
             {previewLoading ? (
               <div className="text-sm text-gray-500">Fotoğraflar yükleniyor...</div>
-            ) : hasImages ? (
+            ) : photoNames.length ? (
               <div className="space-y-3">
-                <div className="text-sm font-semibold text-gray-800">Mevcut Fotoğraflar</div>
-
+                <p className="text-xs text-gray-600">
+                  Fotoğrafları sürükleyerek veya ok düğmeleriyle sırala. Yeni sırayı uygulamak için Kaydet’e bas.
+                </p>
                 <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-                  {imagePreviews.map((img) => {
-                    const pendingDeletion = pendingImageDeletions.includes(img.name);
-
+                  {photoNames.map((name, index) => {
+                    const img = previewsByName.get(name);
                     return (
-                      <div
-                        key={img.name}
-                        className={`overflow-hidden rounded-xl border ${
-                          pendingDeletion ? "border-red-300 bg-red-50" : "bg-white"
-                        }`}
-                      >
+                      <div key={name} data-photo-name={name} className="overflow-hidden rounded-xl border bg-white">
                         <div className="relative flex aspect-square items-center justify-center overflow-hidden bg-gray-100">
-                          {img.ok && img.url ? (
-                            <img
-                              src={img.url}
-                              alt={img.name}
-                              className={`h-full w-full object-cover ${pendingDeletion ? "opacity-35" : ""}`}
-                            />
+                          {img?.url ? (
+                            <Image unoptimized width={320} height={320} src={img.url} alt={name} draggable={false} className="h-full w-full object-cover" />
                           ) : (
                             <div className="p-4 text-center text-xs text-red-600">Görsel yüklenemedi</div>
                           )}
-                          {pendingDeletion ? (
-                            <div className="absolute inset-0 flex items-center justify-center p-3 text-center text-xs font-bold text-red-700">
-                              Kaydedildiğinde kalıcı olarak silinecek
-                            </div>
-                          ) : null}
+                          {index === 0 && (
+                            <span className="absolute left-2 top-2 rounded bg-black/80 px-2 py-1 text-xs font-semibold text-white">Kapak</span>
+                          )}
+                          <button type="button" disabled={imageBusy || photoNames.length < 2}
+                            aria-label={name + " fotoğrafını sürükle"} title="Sürükleyerek sırala"
+                            className={"absolute right-2 top-2 touch-none rounded bg-white p-2 text-gray-800 shadow disabled:opacity-50 " + (dragging ? "cursor-grabbing" : "cursor-grab")}
+                            onPointerDown={(event) => {
+                              if (event.button !== 0 || !event.isPrimary) return;
+                              event.currentTarget.setPointerCapture(event.pointerId);
+                              setDragging(true);
+                            }}
+                            onLostPointerCapture={() => setDragging(false)}
+                            onPointerUp={(event) => {
+                              if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+                              const target = document.elementFromPoint(event.clientX, event.clientY);
+                              movePhoto(name, target?.closest("[data-photo-name]")?.dataset.photoName);
+                            }}>
+                            <GripVertical size={16} aria-hidden="true" />
+                          </button>
                         </div>
-
                         <div className="space-y-2 p-3">
-                          <div className="break-all text-[11px] font-mono text-gray-700">{img.name}</div>
-
-                          <div className="flex items-center justify-between gap-2">
-                            {img.ok && img.url ? (
-                              <a
-                                href={img.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-xs text-blue-600 hover:underline"
-                              >
-                                büyüt
-                              </a>
-                            ) : (
-                              <span className="text-[11px] text-red-500">URL alınamadı</span>
-                            )}
-
-                            {pendingDeletion ? (
-                              <button
-                                type="button"
-                                onClick={() => restoreImageName(img.name)}
-                                className="text-xs font-semibold text-blue-700 hover:underline"
-                              >
-                                Geri al
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => removeImageName(img.name)}
-                                className="text-xs text-red-600 hover:underline"
-                              >
-                                kaldır
-                              </button>
-                            )}
+                          <div className="break-all font-mono text-[11px] text-gray-700">{name}</div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div className="flex gap-2">
+                              <button type="button" disabled={imageBusy || index === 0}
+                                aria-label={name + " fotoğrafını öne al"} className="px-1 disabled:opacity-40"
+                                onClick={() => movePhoto(name, photoNames[index - 1])}>←</button>
+                              <button type="button" disabled={imageBusy || index === photoNames.length - 1}
+                                aria-label={name + " fotoğrafını arkaya al"} className="px-1 disabled:opacity-40"
+                                onClick={() => movePhoto(name, photoNames[index + 1])}>→</button>
+                            </div>
+                            {img?.url && <a href={img.url} target="_blank" rel="noreferrer" className="text-blue-700 hover:underline">Büyüt</a>}
+                            <button type="button" disabled={imageBusy} onClick={() => openDeleteDialog({ name, url: img?.url })}
+                              className="text-red-700 hover:underline disabled:opacity-50">Sil</button>
                           </div>
                         </div>
                       </div>
                     );
                   })}
-                </div>
-
-                <div className="text-[11px] text-gray-500">
-                  Kaldırılan fotoğraflar Kaydet düğmesine basıldığında Storage alanından kalıcı olarak silinir.
                 </div>
               </div>
             ) : (
@@ -663,7 +563,7 @@ export default function ProductDetailEditPage() {
               <input ref={fileRef} type="file" accept="image/*" multiple className="block w-full text-sm" />
               <button
                 onClick={onUploadPhotos}
-                disabled={uploading}
+                disabled={imageBusy}
                 className="inline-flex items-center gap-2 rounded-lg border bg-white px-4 py-2 hover:bg-gray-50 disabled:opacity-60"
               >
                 <UploadCloud className="h-4 w-4" />
@@ -671,7 +571,7 @@ export default function ProductDetailEditPage() {
               </button>
             </div>
 
-            <Field label="image_names" hint="Upload sonrası otomatik güncellenir">
+            <Field label="image_names" hint="Fotoğraf sırasını gösterir">
               <textarea
                 value={(form.image_names || []).join("\n")}
                 readOnly

@@ -49,7 +49,7 @@ function getProductImageUrl(product) {
     : [];
   const imageName =
     imageNames[0] ||
-    cleanText(product?.imageBase ? `${product.imageBase}` : "");
+    (!product?.imageOrderManaged && cleanText(product?.imageBase));
 
   if (!imageName) return null;
 

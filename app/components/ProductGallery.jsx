@@ -49,7 +49,7 @@ function getImageCandidates(product) {
     ? product.image_names.map((item) => ensureImageExtension(item)).filter(Boolean)
     : [];
 
-  if (existingNames.length) {
+  if (existingNames.length || product?.imageOrderManaged) {
     return Array.from(new Set(existingNames));
   }
 

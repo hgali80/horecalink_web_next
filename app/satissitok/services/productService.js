@@ -10,6 +10,7 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  runTransaction,
   setDoc,
   startAfter,
   updateDoc,
@@ -21,9 +22,11 @@ import {
   ref as storageRef,
   uploadBytes,
   getDownloadURL,
+  getMetadata,
 } from "firebase/storage";
 
 import { auth, db, storage } from "@/firebase";
+import { getStoredProductImageNames } from "@/app/lib/productImageNames.mjs";
 
 async function revalidatePublicProductPages() {
   try {
@@ -156,6 +159,7 @@ function normalizeAdminProductRecord(id, raw = {}) {
     groupKey: toStr(raw.groupKey || raw.group),
     slug: toStr(raw.slug),
     imageBase: toStr(raw.imageBase || sku),
+    imageOrderManaged: raw.imageOrderManaged === true,
     catalogPdf: toStr(raw.catalogPdf),
     technicalPdf: toStr(raw.technicalPdf),
     videoUrl: toStr(raw.videoUrl),
@@ -242,7 +246,18 @@ export async function uploadProductImages({
   const list = Array.from(files || []);
   if (list.length === 0) return { imageNames: existingImageNames, uploaded: [] };
 
-  const newNames = buildNextImageNames(code, list.length, existingImageNames);
+  const occupiedNames = [...existingImageNames];
+  const newNames = [];
+  while (newNames.length < list.length) {
+    const [name] = buildNextImageNames(code, 1, occupiedNames);
+    occupiedNames.push(name);
+    try {
+      await getMetadata(storageRef(storage, `product_images/${name}`));
+    } catch (error) {
+      if (error.code !== "storage/object-not-found") throw error;
+      newNames.push(name);
+    }
+  }
 
   const uploaded = [];
 
@@ -382,17 +397,31 @@ export async function createProduct(raw) {
   return p.stock_code;
 }
 
-export async function updateProduct(productId, raw) {
+export async function updateProduct(productId, raw, { expectedImageNames } = {}) {
   const id = toStr(productId);
   if (!id) throw new Error("productId zorunlu.");
 
   const p = normalizeProductInput({ ...raw, stock_code: id });
   const ref = doc(db, "products", id);
 
-  await updateDoc(ref, {
+  const changes = {
     ...p,
+    ...(raw.imageOrderManaged === true ? { imageOrderManaged: true } : {}),
     updatedAt: serverTimestamp(),
-  });
+  };
+
+  if (expectedImageNames) {
+    await runTransaction(db, async (transaction) => {
+      const snapshot = await transaction.get(ref);
+      const currentNames = getStoredProductImageNames(snapshot.data(), { includeFallback: false });
+      if (JSON.stringify(currentNames) !== JSON.stringify(expectedImageNames)) {
+        throw new Error("Fotoğraf listesi başka bir oturumda değişti. Sayfayı yenileyip tekrar dene.");
+      }
+      transaction.update(ref, changes);
+    });
+  } else {
+    await updateDoc(ref, changes);
+  }
 
   await revalidatePublicProductPages();
   await syncIfWhatsAppPublished(id);
