@@ -73,14 +73,6 @@ export async function syncProductWhatsApp(productId, published) {
   return result;
 }
 
-async function syncIfWhatsAppPublished(productId) {
-  const snap = await getDoc(doc(db, "products", productId));
-  if (snap.data()?.whatsappPublished === true) {
-    try { await syncProductWhatsApp(productId); }
-    catch (error) { throw new Error(`Ürün kaydedildi; ${error.message} WhatsApp için ürünü yeniden kaydedin veya yeniden senkronize edin.`); }
-  }
-}
-
 function toStr(x) {
   return (x ?? "").toString().trim();
 }
@@ -397,36 +389,76 @@ export async function createProduct(raw) {
   return p.stock_code;
 }
 
-export async function updateProduct(productId, raw, { expectedImageNames } = {}) {
+function validateChanges(form, changedFields) {
+  const numbers = [
+    ["price", "Fiyat", 0, Infinity, false, false],
+    ["vatRate", "KDV oranı", 0, 100, false, false],
+    ["order", "Sıra", -Infinity, Infinity, true, false],
+    ["sortOrder", "Liste sırası", -Infinity, Infinity, true, false],
+    ["packQty", "Paket içi miktar", 1, Infinity, true, true],
+    ["caseQty", "Koli içi miktar", 1, Infinity, true, true],
+  ];
+  for (const [key, label, min, max, integer, optional] of numbers) {
+    if (!changedFields.includes(key)) continue;
+    const value = String(form[key] ?? "").trim();
+    if (!value && optional) continue;
+    const number = Number(value);
+    if (!value || !Number.isFinite(number) || number < min || number > max || (integer && !Number.isInteger(number))) {
+      throw new Error(label + " için geçerli bir değer girin.");
+    }
+  }
+
+  if (changedFields.includes("meta")) {
+    try {
+      const meta = JSON.parse(form.meta);
+      if (!meta || typeof meta !== "object" || Array.isArray(meta)) throw new Error();
+    } catch {
+      throw new Error("Meta bilgisi geçerli bir JSON nesnesi olmalı. Temizlemek için {} girin.");
+    }
+  }
+}
+
+export async function updateProduct(productId, form, { changedFields, expectedImageNames }) {
   const id = toStr(productId);
   if (!id) throw new Error("productId zorunlu.");
 
-  const p = normalizeProductInput({ ...raw, stock_code: id });
-  const ref = doc(db, "products", id);
+  validateChanges(form, changedFields);
+  const normalized = normalizeProductInput({ ...form, stock_code: id });
+  const changes = Object.fromEntries(
+    changedFields.filter((key) => Object.hasOwn(normalized, key))
+      .map((key) => [key, normalized[key]])
+  );
 
-  const changes = {
-    ...p,
-    ...(raw.imageOrderManaged === true ? { imageOrderManaged: true } : {}),
-    updatedAt: serverTimestamp(),
-  };
+  for (const key of ["packQty", "caseQty"]) {
+    if (changes[key] != null) changes[key] = Number(changes[key]);
+  }
 
-  if (expectedImageNames) {
+  if (Object.hasOwn(changes, "image_names")) {
+    changes.imageOrderManaged = true;
     await runTransaction(db, async (transaction) => {
+      const ref = doc(db, "products", id);
       const snapshot = await transaction.get(ref);
       const currentNames = getStoredProductImageNames(snapshot.data(), { includeFallback: false });
       if (JSON.stringify(currentNames) !== JSON.stringify(expectedImageNames)) {
         throw new Error("Fotoğraf listesi başka bir oturumda değişti. Sayfayı yenileyip tekrar dene.");
       }
-      transaction.update(ref, changes);
+      transaction.update(ref, { ...changes, updatedAt: serverTimestamp() });
     });
-  } else {
-    await updateDoc(ref, changes);
+  } else if (Object.keys(changes).length) {
+    await updateDoc(doc(db, "products", id), { ...changes, updatedAt: serverTimestamp() });
   }
 
-  await revalidatePublicProductPages();
-  await syncIfWhatsAppPublished(id);
-
-  return id;
+  const webRefreshed = await revalidatePublicProductPages();
+  try {
+    const product = await getDoc(doc(db, "products", id));
+    if (product.data()?.whatsappPublished !== true) {
+      return { webRefreshed, whatsapp: "unpublished" };
+    }
+    await syncProductWhatsApp(id);
+    return { webRefreshed, whatsapp: "synced" };
+  } catch {
+    return { webRefreshed, whatsapp: "failed" };
+  }
 }
 
 export async function updateProductFlags(productId, patch = {}) {

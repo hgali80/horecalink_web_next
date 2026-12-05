@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Home, Save, UploadCloud } from "lucide-react";
 
-import { categoryMap } from "@/app/data/categoryMap";
+import { GROUP_OPTIONS, CATEGORY_OPTIONS, SUBCATEGORY_OPTIONS } from "../catalogOptions";
 import { useLang } from "@/app/context/LanguageContext";
 import {
   createProduct,
@@ -33,36 +33,6 @@ const UNIT_OPTIONS = ["sht", "adet", "kg", "gr", "lt", "ml", "paket", "koli", "s
 const UNIT_TYPE_OPTIONS = ["roll", "piece", "ml", "kg"];
 
 const HIGHLIGHT_PLACEHOLDER = "İsteğe bağlı ürüne özel Rusça bilgi satırları. Boş bırakılırsa genel bilgiler ziyaretçinin dilinde gösterilir.";
-
-const GROUP_OPTIONS = Array.from(
-  Object.values(categoryMap).reduce((acc, item) => {
-    if (!acc.has(item.groupKey)) {
-      acc.set(item.groupKey, { key: item.groupKey, label: item.groupLabel });
-    }
-    return acc;
-  }, new Map()).values()
-);
-
-const CATEGORY_OPTIONS = Array.from(
-  Object.values(categoryMap).reduce((acc, item) => {
-    const compositeKey = `${item.groupKey}__${item.categoryKey}`;
-    if (!acc.has(compositeKey)) {
-      acc.set(compositeKey, {
-        key: item.categoryKey,
-        label: item.categoryLabel,
-        groupKey: item.groupKey,
-      });
-    }
-    return acc;
-  }, new Map()).values()
-);
-
-const SUBCATEGORY_OPTIONS = Object.entries(categoryMap).map(([key, item]) => ({
-  key,
-  label: item.subLabel,
-  groupKey: item.groupKey,
-  categoryKey: item.categoryKey,
-}));
 
 const INITIAL_FORM = {
   stock_code: "",

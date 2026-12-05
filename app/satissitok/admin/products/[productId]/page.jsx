@@ -15,7 +15,7 @@ import { ref, getDownloadURL, listAll } from "firebase/storage";
 
 import { auth, storage } from "@/firebase";
 import { buildProductImageIndex, getStoredProductImageNames, mergeDiscoveredProductImageNames } from "@/app/lib/productImageNames.mjs";
-import { useLang } from "@/app/context/LanguageContext";
+import { GROUP_OPTIONS, CATEGORY_OPTIONS, SUBCATEGORY_OPTIONS } from "../catalogOptions";
 import {
   getProduct,
   updateProduct,
@@ -23,18 +23,18 @@ import {
 } from "@/app/satissitok/services/productService";
 
 const BADGE_OPTIONS = [
-  { value: "new", labelKey: "product.badges.new", fallback: "Yeni" },
-  { value: "best_seller", labelKey: "product.badges.best_seller", fallback: "Cok Satan" },
-  { value: "campaign", labelKey: "product.badges.campaign", fallback: "Kampanya" },
-  { value: "opportunity", labelKey: "product.badges.opportunity", fallback: "Firsat" },
-  { value: "recommended", labelKey: "product.badges.recommended", fallback: "Onerilen" },
-  { value: "in_stock", labelKey: "product.badges.in_stock", fallback: "Stokta" },
-  { value: "limited_stock", labelKey: "product.badges.limited_stock", fallback: "Sinirli Stok" },
-  { value: "project_product", labelKey: "product.badges.project_product", fallback: "Proje Urunu" },
-  { value: "professional_series", labelKey: "product.badges.professional_series", fallback: "Profesyonel Seri" },
+  { value: "new", label: "Yeni" },
+  { value: "best_seller", label: "Çok Satan" },
+  { value: "campaign", label: "Kampanya" },
+  { value: "opportunity", label: "Fırsat" },
+  { value: "recommended", label: "Önerilen" },
+  { value: "in_stock", label: "Stokta" },
+  { value: "limited_stock", label: "Sınırlı Stok" },
+  { value: "project_product", label: "Proje Ürünü" },
+  { value: "professional_series", label: "Profesyonel Seri" },
 ];
 
-const UNIT_TYPE_OPTIONS = ["roll", "piece", "ml", "kg"];
+const UNIT_TYPE_OPTIONS = { roll: "Rulo", piece: "Adet", ml: "ml", kg: "kg" };
 
 const LEGACY_BADGE_ALIASES = {
   Yeni: "new",
@@ -67,15 +67,29 @@ function Field({ label, children, hint }) {
   );
 }
 
-function Section({ title, description, children }) {
+function Section({ id, title, description, children }) {
   return (
-    <section className="space-y-4 rounded-xl border p-4">
+    <section id={id} className="scroll-mt-48 space-y-4 rounded-xl border border-slate-200 p-4">
       <div>
         <h2 className="text-sm font-bold text-gray-900">{title}</h2>
         {description ? <p className="mt-1 text-xs text-gray-500">{description}</p> : null}
       </div>
       {children}
     </section>
+  );
+}
+
+function CatalogSelect({ label, value, options, onChange }) {
+  const legacyValue = value && !options.some((option) => option.key === value);
+  return (
+    <Field label={label}>
+      <select value={value} onChange={(event) => onChange(event.target.value)}
+        className="w-full rounded-lg border px-3 py-2 text-sm">
+        <option value="">Seçiniz</option>
+        {legacyValue && <option value={value}>{value} (mevcut kayıt)</option>}
+        {options.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+      </select>
+    </Field>
   );
 }
 
@@ -154,10 +168,20 @@ function buildInitialForm(product) {
 
 export default function ProductDetailEditPage() {
   const { productId } = useParams();
+  return <ProductEditor key={productId} productId={productId} />;
+}
+
+function ProductEditor({ productId }) {
   const router = useRouter();
   const fileRef = useRef(null);
   const savedImageNames = useRef([]);
-  const { t } = useLang();
+  const [savedForm, setSavedForm] = useState(null);
+  const [channelStatus, setChannelStatus] = useState(null);
+  const productDeleteDialog = useRef(null);
+  const [productDeleteCode, setProductDeleteCode] = useState("");
+  const [productDeleteError, setProductDeleteError] = useState("");
+  const [productDeleting, setProductDeleting] = useState(false);
+  const [productDeleted, setProductDeleted] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
@@ -174,9 +198,46 @@ export default function ProductDetailEditPage() {
   const [dragging, setDragging] = useState(false);
   const [saveInfo, setSaveInfo] = useState("");
   const previewKey = JSON.stringify([...(form?.image_names || [])].sort());
-  const imageBusy = loading || previewLoading || working || uploading || deleting;
+  const imageBusy = loading || previewLoading || working || uploading || deleting || productDeleting;
+
+  const changedFields = form && savedForm
+    ? Object.keys(form).filter((key) => JSON.stringify(form[key]) !== JSON.stringify(savedForm[key]))
+    : [];
+  const dirty = !productDeleted && changedFields.length > 0;
+  const syncPending = channelStatus && (!channelStatus.webRefreshed || channelStatus.whatsapp === "failed");
+
+  function confirmExit() {
+    return !dirty || window.confirm("Kaydedilmemiş değişiklikler var. Sayfadan ayrılsın mı?");
+  }
+
+  useEffect(() => {
+    if (!dirty) return;
+    function warnBeforeUnload(event) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    function warnBeforeLink(event) {
+      const link = event.target.closest?.("a[href]");
+      if (!link || link.target === "_blank" || link.hasAttribute("download") ||
+        event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+      const destination = new URL(link.href);
+      if (destination.pathname === location.pathname && destination.search === location.search &&
+        destination.origin === location.origin) return;
+      if (!window.confirm("Kaydedilmemiş değişiklikler var. Sayfadan ayrılsın mı?")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    document.addEventListener("click", warnBeforeLink, true);
+    return () => {
+      window.removeEventListener("beforeunload", warnBeforeUnload);
+      document.removeEventListener("click", warnBeforeLink, true);
+    };
+  }, [dirty]);
 
   function set(k, v) {
+    setSaveInfo("");
     setForm((s) => ({ ...s, [k]: v }));
   }
 
@@ -186,6 +247,11 @@ export default function ProductDetailEditPage() {
     (async () => {
       try {
         setLoading(true);
+        setErr("");
+        setSaveInfo("");
+        setChannelStatus(null);
+        setForm(null);
+        setSavedForm(null);
         const product = await getProduct(productId);
 
         if (!alive) return;
@@ -209,7 +275,10 @@ export default function ProductDetailEditPage() {
             // The stored list is still available when Storage listing is denied.
           }
         }
-        if (alive) setForm(initialForm);
+        if (alive) {
+          setForm(initialForm);
+          setSavedForm(initialForm);
+        }
       } catch (e) {
         if (!alive) return;
         setErr(e?.message || "Yükleme hatası.");
@@ -267,6 +336,7 @@ export default function ProductDetailEditPage() {
 
     setErr("");
     setUploadInfo(null);
+    setSaveInfo("");
 
     try {
       const files = fileRef.current?.files;
@@ -277,18 +347,25 @@ export default function ProductDetailEditPage() {
 
       setUploading(true);
 
-      const res = await uploadProductImages({
+      await uploadProductImages({
         stockCode: productId,
         files,
         existingImageNames: form.image_names || [],
-        onProgress: (progress) => setUploadInfo(progress),
+        onProgress: (progress) => {
+          setUploadInfo(progress);
+          if (progress.stage === "done") {
+            setForm((current) => ({
+              ...current, image_names: [...current.image_names, progress.filename],
+            }));
+          }
+        },
       });
 
-      set("image_names", res.imageNames || []);
 
       if (fileRef.current) fileRef.current.value = "";
     } catch (e) {
-      setErr(e?.message || "Foto yükleme hatası.");
+      setUploadInfo(null);
+      setErr(e?.message || "Fotoğraf yüklenemedi.");
     } finally {
       setUploading(false);
     }
@@ -348,6 +425,10 @@ export default function ProductDetailEditPage() {
         ...current,
         image_names: current.image_names.filter((item) => item !== name),
       }));
+      setSavedForm((current) => ({
+        ...current,
+        image_names: current.image_names.filter((item) => item !== name),
+      }));
       if (JSON.stringify(savedImageNames.current) === JSON.stringify(result.previousImageNames)) {
         savedImageNames.current = result.imageNames;
       }
@@ -363,6 +444,38 @@ export default function ProductDetailEditPage() {
     }
   }
 
+  async function deleteProduct(event) {
+    event.preventDefault();
+    if (imageBusy || productDeleteCode.trim() !== productId) return;
+
+    setProductDeleting(true);
+    setProductDeleteError("");
+    try {
+      const user = auth.currentUser;
+      if (!user) throw new Error("Oturum bulunamadı. Lütfen tekrar giriş yapın.");
+
+      const response = await fetch("/api/admin/products/" + encodeURIComponent(productId), {
+        method: "DELETE",
+        headers: {
+          Authorization: "Bearer " + await user.getIdToken(),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ confirmProductId: productDeleteCode.trim() }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.ok) {
+        throw new Error(result?.error || "Silme sonucu doğrulanamadı. Ürün listesini kontrol edin.");
+      }
+
+      productDeleteDialog.current.close();
+      setProductDeleted(result);
+    } catch (error) {
+      setProductDeleteError(error.message);
+    } finally {
+      setProductDeleting(false);
+    }
+  }
+
   async function onSave() {
     if (!form || imageBusy) return;
 
@@ -371,12 +484,14 @@ export default function ProductDetailEditPage() {
 
     try {
       setWorking(true);
-      await updateProduct(productId, { ...form, imageOrderManaged: true }, {
+      const result = await updateProduct(productId, form, {
+        changedFields,
         expectedImageNames: savedImageNames.current,
       });
-      savedImageNames.current = form.image_names;
-      setSaveInfo("Ürün başarıyla kaydedildi.");
-
+      if (changedFields.includes("image_names")) savedImageNames.current = form.image_names;
+      setSavedForm(form);
+      setChannelStatus(result);
+      if (dirty) setSaveInfo("Ürün kaydedildi.");
       router.refresh?.();
     } catch (e) {
       setErr(e?.message || "Kaydetme başarısız.");
@@ -387,13 +502,39 @@ export default function ProductDetailEditPage() {
 
   const previewsByName = new Map(imagePreviews.map((preview) => [preview.name, preview]));
   const photoNames = form?.image_names || [];
+  const cover = previewsByName.get(photoNames[0]);
+  const published = savedForm?.active && savedForm?.webPublished;
+  const categories = CATEGORY_OPTIONS.filter((option) => option.groupKey === form?.groupKey);
+  const subcategories = SUBCATEGORY_OPTIONS.filter((option) =>
+    option.groupKey === form?.groupKey && option.categoryKey === form?.categoryKey
+  );
+
+  if (productDeleted) {
+    return (
+      <div className="mx-auto max-w-6xl space-y-3 px-4 py-8 sm:px-6">
+        <h1 className="text-2xl font-bold text-slate-900">Ürün kalıcı olarak silindi</h1>
+        <p className="text-sm text-slate-600">Ürün kodu {productId}</p>
+        {productDeleted.retainedImages > 0 && (
+          <p className="text-sm text-slate-600">
+            Başka ürünlerin kullandığı {productDeleted.retainedImages} fotoğraf korundu.
+          </p>
+        )}
+        {!productDeleted.cacheRevalidated && (
+          <p className="text-sm text-amber-800">Web önbelleği yenilenemedi. Ürün kısa bir süre daha sitede görünebilir.</p>
+        )}
+        <Link href="/satissitok/admin/products" className="inline-block font-medium text-blue-700 underline">
+          Ürün listesine dön
+        </Link>
+      </div>
+    );
+  }
 
   return (
-    <div className="max-w-6xl mx-auto p-6 space-y-6">
+    <div className="mx-auto max-w-6xl space-y-5 px-4 pb-28 pt-5 sm:px-6">
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={() => router.back()}
+          onClick={() => { if (confirmExit()) router.back(); }}
           className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-gray-700 shadow-sm transition-all hover:bg-gray-50 active:scale-95"
           aria-label="Geri"
           title="Geri"
@@ -420,189 +561,64 @@ export default function ProductDetailEditPage() {
       ) : (
         <>
           {err ? (
-            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <div id="product-edit-error" role="alert" className="scroll-mt-48 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
               {err}
             </div>
           ) : null}
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">
-                Ürün Düzenle: <span className="font-mono">{productId}</span>
-              </h1>
-              <p className="mt-1 text-sm text-gray-500">
-                Firestore ürün dokümanındaki alanlar görüntülenir; düzenlenebilir alanlar kaydedilebilir.
-              </p>
+          <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white p-4">
+            {cover?.url && (
+              <Image unoptimized width={64} height={64} src={cover.url} alt=""
+                className="h-16 w-16 rounded-lg border border-slate-200 object-contain" />
+            )}
+            <div className="min-w-0 flex-1">
+              <h1 className="break-words text-2xl font-bold text-slate-900">{form.name || form.name_tr || "Ürün düzenle"}</h1>
+              <p className="mt-1 text-sm text-slate-600">Stok kodu <span className="font-mono">{form.stock_code || productId}</span></p>
             </div>
-
-            <button
-              onClick={onSave}
-              disabled={imageBusy}
-              className="inline-flex items-center gap-2 rounded-lg bg-black px-4 py-2 text-white hover:bg-gray-900 disabled:opacity-60"
-            >
-              <Save className="h-4 w-4" />
-              {working ? "Kaydediliyor..." : "Kaydet"}
-            </button>
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <span className={published ? "font-medium text-emerald-700" : "text-slate-600"}>
+                {published ? "Web’de yayında" : "Web’de yayında değil"}
+              </span>
+              {published && (
+                <Link href={"/products/" + encodeURIComponent(savedForm.slug || productId)}
+                  target="_blank" rel="noreferrer" className="font-medium text-blue-700 underline">
+                  Web’de görüntüle
+                </Link>
+              )}
+            </div>
           </div>
 
-          <Section title="Fotoğraflar">
-            <dialog
-              ref={deleteDialog}
-              aria-labelledby="delete-photo-title"
-              onCancel={(event) => { if (deleting) event.preventDefault(); }}
-              onClose={() => setDeleteTarget(null)}
-              className="m-auto w-[min(24rem,calc(100%-2rem))] rounded-xl border border-gray-200 bg-white p-5 text-gray-900 shadow-xl backdrop:bg-black/50"
-            >
-              <h2 id="delete-photo-title" className="text-base font-semibold">Fotoğraf silinsin mi?</h2>
-              <div className="mt-3 flex items-center gap-3">
-                {deleteTarget?.url && (
-                  <Image unoptimized width={64} height={64} src={deleteTarget.url} alt="" className="h-16 w-16 rounded-md object-cover" />
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white shadow-lg">
+            <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+              <div aria-live="polite" className="min-w-0 text-sm text-slate-600">
+                {dirty && <p>Kaydedilmemiş değişiklikler</p>}
+                {saveInfo && <p>{saveInfo}</p>}
+                {channelStatus && (
+                  <p className={syncPending ? "text-amber-800" : "text-slate-600"}>
+                    {channelStatus.webRefreshed ? "Web önbelleği yenilendi." : "Web önbelleği yenilenemedi."}{" "}
+                    {channelStatus.whatsapp === "synced" && "WhatsApp kataloğu güncellendi."}
+                    {channelStatus.whatsapp === "failed" && "WhatsApp güncellemesi doğrulanamadı."}
+                    {channelStatus.whatsapp === "unpublished" && "WhatsApp yayını kapalı."}
+                  </p>
                 )}
-                <div className="min-w-0 text-sm text-gray-600">
-                  <p className="break-all font-medium text-gray-900">{deleteTarget?.name}</p>
-                  <p>Fotoğraf üründen hemen kaldırılır. Başka bir ürün kullanmıyorsa Storage’dan da kalıcı olarak silinir.</p>
-                </div>
+                {err && <a className="text-red-700 underline" href="#product-edit-error">İşlem hatasını göster</a>}
               </div>
-              {deleteError && <p role="alert" className="mt-3 text-sm text-red-700">{deleteError}</p>}
-              <div className="mt-5 flex justify-end gap-2">
-                <button type="button" autoFocus disabled={deleting} onClick={() => deleteDialog.current.close()}
-                  className="rounded-lg border px-3 py-2 text-sm disabled:opacity-60">Vazgeç</button>
-                <button type="button" disabled={deleting} onClick={deletePhoto}
-                  className="rounded-lg bg-red-700 px-3 py-2 text-sm text-white disabled:opacity-60">
-                  {deleting ? "Siliniyor…" : "Kalıcı olarak sil"}
-                </button>
-              </div>
-            </dialog>
-
-            {previewLoading ? (
-              <div className="text-sm text-gray-500">Fotoğraflar yükleniyor...</div>
-            ) : photoNames.length ? (
-              <div className="space-y-3">
-                <p className="text-xs text-gray-600">
-                  Fotoğrafları sürükleyerek veya ok düğmeleriyle sırala. Yeni sırayı uygulamak için Kaydet’e bas.
-                </p>
-                <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-                  {photoNames.map((name, index) => {
-                    const img = previewsByName.get(name);
-                    return (
-                      <div key={name} data-photo-name={name} className="overflow-hidden rounded-xl border bg-white">
-                        <div className="relative flex aspect-square items-center justify-center overflow-hidden bg-gray-100">
-                          {img?.url ? (
-                            <Image unoptimized width={320} height={320} src={img.url} alt={name} draggable={false} className="h-full w-full object-cover" />
-                          ) : (
-                            <div className="p-4 text-center text-xs text-red-600">Görsel yüklenemedi</div>
-                          )}
-                          {index === 0 && (
-                            <span className="absolute left-2 top-2 rounded bg-black/80 px-2 py-1 text-xs font-semibold text-white">Kapak</span>
-                          )}
-                          <button type="button" disabled={imageBusy || photoNames.length < 2}
-                            aria-label={name + " fotoğrafını sürükle"} title="Sürükleyerek sırala"
-                            className={"absolute right-2 top-2 touch-none rounded bg-white p-2 text-gray-800 shadow disabled:opacity-50 " + (dragging ? "cursor-grabbing" : "cursor-grab")}
-                            onPointerDown={(event) => {
-                              if (event.button !== 0 || !event.isPrimary) return;
-                              event.currentTarget.setPointerCapture(event.pointerId);
-                              setDragging(true);
-                            }}
-                            onLostPointerCapture={() => setDragging(false)}
-                            onPointerUp={(event) => {
-                              if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-                              const target = document.elementFromPoint(event.clientX, event.clientY);
-                              movePhoto(name, target?.closest("[data-photo-name]")?.dataset.photoName);
-                            }}>
-                            <GripVertical size={16} aria-hidden="true" />
-                          </button>
-                        </div>
-                        <div className="space-y-2 p-3">
-                          <div className="break-all font-mono text-[11px] text-gray-700">{name}</div>
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <div className="flex gap-2">
-                              <button type="button" disabled={imageBusy || index === 0}
-                                aria-label={name + " fotoğrafını öne al"} className="px-1 disabled:opacity-40"
-                                onClick={() => movePhoto(name, photoNames[index - 1])}>←</button>
-                              <button type="button" disabled={imageBusy || index === photoNames.length - 1}
-                                aria-label={name + " fotoğrafını arkaya al"} className="px-1 disabled:opacity-40"
-                                onClick={() => movePhoto(name, photoNames[index + 1])}>→</button>
-                            </div>
-                            {img?.url && <a href={img.url} target="_blank" rel="noreferrer" className="text-blue-700 hover:underline">Büyüt</a>}
-                            <button type="button" disabled={imageBusy} onClick={() => openDeleteDialog({ name, url: img?.url })}
-                              className="text-red-700 hover:underline disabled:opacity-50">Sil</button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : (
-              <div className="rounded-xl border border-dashed bg-gray-50 p-5">
-                <div className="text-sm font-semibold text-gray-800">Bu ürüne ait fotoğraf yok.</div>
-                <div className="mt-1 text-xs text-gray-600">Aşağıdan bir veya birden fazla fotoğraf ekleyebilirsin.</div>
-              </div>
-            )}
-
-            {uploadInfo ? (
-              <div className="rounded-lg border bg-gray-50 p-3 text-xs text-gray-700">
-                <div className="flex items-center gap-2 font-semibold">
-                  <UploadCloud className="h-4 w-4" />
-                  Foto yükleniyor
-                </div>
-                <div>
-                  {uploadInfo.stage === "uploading" ? "Yükleniyor" : "Tamamlandı"}:{" "}
-                  <b>{uploadInfo.filename}</b> ({uploadInfo.index + 1}/{uploadInfo.total})
-                </div>
-              </div>
-            ) : null}
-
-            {saveInfo ? (
-              <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm font-medium text-green-800">
-                {saveInfo}
-              </div>
-            ) : null}
-
-            <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center">
-              <input ref={fileRef} type="file" accept="image/*" multiple className="block w-full text-sm" />
-              <button
-                onClick={onUploadPhotos}
-                disabled={imageBusy}
-                className="inline-flex items-center gap-2 rounded-lg border bg-white px-4 py-2 hover:bg-gray-50 disabled:opacity-60"
-              >
-                <UploadCloud className="h-4 w-4" />
-                {uploading ? "Yükleniyor..." : "Foto Yükle"}
+              <button type="button" onClick={onSave} disabled={imageBusy || (!dirty && !syncPending)}
+                className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 disabled:opacity-50">
+                <Save className="h-4 w-4" />
+                {working ? "İşleniyor…" : !dirty && syncPending ? "Tekrar dene" : "Kaydet"}
               </button>
             </div>
+          </div>
 
-            <Field label="image_names" hint="Fotoğraf sırasını gösterir">
-              <textarea
-                value={(form.image_names || []).join("\n")}
-                readOnly
-                className="min-h-[90px] w-full rounded-lg border bg-gray-50 px-3 py-2 font-mono text-xs"
-              />
-            </Field>
-          </Section>
-
-          <Section title="Kimlik ve Durum" description="Belge anahtarı, temel kimlik alanları ve durum bayrakları">
+          <nav aria-label="Ürün düzenleme bölümleri" className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium text-blue-800">
+            <a className="hover:underline" href="#product-status">Fiyat ve durum</a>
+            <a className="hover:underline" href="#product-category">Kategori</a>
+            <a className="hover:underline" href="#product-content">İçerik</a>
+            <a className="hover:underline" href="#product-photos">Fotoğraflar</a>
+          </nav>
+          <Section id="product-status" title="Fiyat ve durum">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              <Field label="Belge ID" hint="Firestore belge kimliği">
-                <input value={form.id} disabled className="w-full rounded-lg border bg-gray-50 px-3 py-2 text-sm" />
-              </Field>
-
-              <Field label="Stok Kodu" hint="Uyumluluk alanı">
-                <input
-                  value={form.stock_code}
-                  disabled
-                  className="w-full rounded-lg border bg-gray-50 px-3 py-2 text-sm"
-                />
-              </Field>
-
-              <div className="text-sm text-slate-600">WhatsApp yayını ürün listesindeki bağımsız tikten yönetilir. Yayındaki ürün kaydedildiğinde katalog güncellenir.</div>
-              <Field label="SKU" hint="Belge anahtarıyla uyumlu tutulur">
-                <input
-                  value={form.sku}
-                  disabled
-                  className="w-full rounded-lg border bg-gray-50 px-3 py-2 text-sm"
-                />
-              </Field>
-
               <Field label="Üretici Kodu">
                 <input
                   value={form.manufacturerCode}
@@ -625,10 +641,10 @@ export default function ProductDetailEditPage() {
                   onChange={(e) => set("badge", e.target.value)}
                   className="w-full rounded-lg border px-3 py-2 text-sm"
                 >
-                  <option value="">{t("product.badges.none")}</option>
+                  <option value="">Rozet yok</option>
                   {BADGE_OPTIONS.map((badge) => (
                     <option key={badge.value} value={badge.value}>
-                      {t(badge.labelKey) === badge.labelKey ? badge.fallback : t(badge.labelKey)}
+                      {badge.label}
                     </option>
                   ))}
                 </select>
@@ -640,15 +656,16 @@ export default function ProductDetailEditPage() {
                   onChange={(e) => set("productType", e.target.value)}
                   className="w-full rounded-lg border px-3 py-2 text-sm"
                 >
-                  <option value="sale_item">sale_item</option>
-                  <option value="consumable">consumable</option>
-                  <option value="service">service</option>
+                  <option value="sale_item">Satış ürünü</option>
+                  <option value="consumable">Sarf malzemesi</option>
+                  <option value="service">Hizmet</option>
                 </select>
               </Field>
 
               <Field label="Fiyat">
                 <input
                   type="number"
+                  step="any"
                   value={form.price}
                   onChange={(e) => set("price", e.target.value)}
                   className="w-full rounded-lg border px-3 py-2 text-sm"
@@ -658,37 +675,13 @@ export default function ProductDetailEditPage() {
               <Field label="KDV Oranı">
                 <input
                   type="number"
+                  step="any"
                   value={form.vatRate}
                   onChange={(e) => set("vatRate", e.target.value)}
                   className="w-full rounded-lg border px-3 py-2 text-sm"
                 />
               </Field>
 
-              <Field label="Sıra">
-                <input
-                  type="number"
-                  value={form.order}
-                  onChange={(e) => set("order", e.target.value)}
-                  className="w-full rounded-lg border px-3 py-2 text-sm"
-                />
-              </Field>
-
-              <Field label="Liste Sırası">
-                <input
-                  type="number"
-                  value={form.sortOrder}
-                  onChange={(e) => set("sortOrder", e.target.value)}
-                  className="w-full rounded-lg border px-3 py-2 text-sm"
-                />
-              </Field>
-
-              <Field label="Popülerlik">
-                <input
-                  value={form.popular}
-                  onChange={(e) => set("popular", e.target.value)}
-                  className="w-full rounded-lg border px-3 py-2 text-sm"
-                />
-              </Field>
             </div>
 
             <div className="grid grid-cols-1 gap-3 rounded-xl border p-4 md:grid-cols-3">
@@ -710,11 +703,43 @@ export default function ProductDetailEditPage() {
                 </label>
               ))}
             </div>
+            <p className="text-sm text-slate-600">
+              WhatsApp yayını ürün listesinden yönetilir. Durum {savedForm.whatsappPublished ? "yayında" : "kapalı"}.
+            </p>
           </Section>
 
-          <Section title="İsim ve İçerik" description="Çok dilli isimler, özet ve açıklama alanları">
+          <Section id="product-category" title="Katalog kategorisi">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <CatalogSelect label="Grup" value={form.groupKey} options={GROUP_OPTIONS}
+                onChange={(groupKey) => setForm((current) => ({
+                  ...current,
+                  groupKey,
+                  group: GROUP_OPTIONS.find((option) => option.key === groupKey)?.label || "",
+                  category: "", categoryKey: "", main_category: "",
+                  subcategory: "", subcategoryKey: "", sub_category: "",
+                }))} />
+              <CatalogSelect label="Kategori" value={form.categoryKey} options={categories}
+                onChange={(categoryKey) => {
+                  const label = categories.find((option) => option.key === categoryKey)?.label || "";
+                  setForm((current) => ({
+                    ...current,
+                    categoryKey, category: label, main_category: label,
+                    subcategory: "", subcategoryKey: "", sub_category: "",
+                  }));
+                }} />
+              <CatalogSelect label="Alt kategori" value={form.subcategoryKey} options={subcategories}
+                onChange={(subcategoryKey) => {
+                  const label = subcategories.find((option) => option.key === subcategoryKey)?.label || "";
+                  setForm((current) => ({
+                    ...current, subcategoryKey, subcategory: label, sub_category: label,
+                  }));
+                }} />
+            </div>
+          </Section>
+
+          <Section id="product-content" title="İsim ve içerik">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Field label="Ürün Adı">
+              <Field label="Ürün adı">
                 <input
                   value={form.name}
                   onChange={(e) => set("name", e.target.value)}
@@ -722,7 +747,7 @@ export default function ProductDetailEditPage() {
                 />
               </Field>
 
-              <Field label="Ürün Adı (TR)">
+              <Field label="Ürün adı (TR)">
                 <input
                   value={form.name_tr}
                   onChange={(e) => set("name_tr", e.target.value)}
@@ -756,22 +781,14 @@ export default function ProductDetailEditPage() {
             </Field>
 
             <Field
-              label="Detay Sayfasi 3 Satir"
-              hint="Her satir urun detay sayfasinda ayri satir olarak gosterilir."
+              label="Detay sayfası bilgi satırları"
+              hint="Her satır ürün detayında ayrı gösterilir."
             >
               <textarea
                 value={form.highlightLines}
                 onChange={(e) => set("highlightLines", e.target.value)}
                 className="min-h-[130px] w-full rounded-lg border px-3 py-2 text-sm"
                 placeholder={HIGHLIGHT_PLACEHOLDER}
-              />
-            </Field>
-
-            <Field label="Arama Metni">
-              <textarea
-                value={form.searchText}
-                onChange={(e) => set("searchText", e.target.value)}
-                className="min-h-[90px] w-full rounded-lg border px-3 py-2 text-sm"
               />
             </Field>
 
@@ -794,86 +811,125 @@ export default function ProductDetailEditPage() {
             </div>
           </Section>
 
-          <Section title="Katalog Eşlemesi" description="Route ve katalog filtreleme tarafında kullanılan alanlar">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              <Field label="Grup">
-                <input
-                  value={form.group}
-                  onChange={(e) => set("group", e.target.value)}
-                  className="w-full rounded-lg border px-3 py-2 text-sm"
-                />
-              </Field>
+          <Section id="product-photos" title="Fotoğraflar">
+            <dialog
+              ref={deleteDialog}
+              aria-labelledby="delete-photo-title"
+              onCancel={(event) => { if (deleting) event.preventDefault(); }}
+              onClose={() => setDeleteTarget(null)}
+              className="m-auto w-[min(24rem,calc(100%-2rem))] rounded-xl border border-gray-200 bg-white p-5 text-gray-900 shadow-xl backdrop:bg-black/50"
+            >
+              <h2 id="delete-photo-title" className="text-base font-semibold">Fotoğraf silinsin mi?</h2>
+              <div className="mt-3 flex items-center gap-3">
+                {deleteTarget?.url && (
+                  <Image unoptimized width={64} height={64} src={deleteTarget.url} alt="" className="h-16 w-16 rounded-md object-cover" />
+                )}
+                <div className="min-w-0 text-sm text-gray-600">
+                  <p className="break-all font-medium text-gray-900">{deleteTarget?.name}</p>
+                  <p>Fotoğraf üründen hemen kaldırılır. Başka bir ürün kullanmıyorsa Storage’dan da kalıcı olarak silinir.</p>
+                </div>
+              </div>
+              {deleteError && <p role="alert" className="mt-3 text-sm text-red-700">{deleteError}</p>}
+              <div className="mt-5 flex justify-end gap-2">
+                <button type="button" autoFocus disabled={deleting} onClick={() => deleteDialog.current.close()}
+                  className="rounded-lg border px-3 py-2 text-sm disabled:opacity-60">Vazgeç</button>
+                <button type="button" disabled={deleting} onClick={deletePhoto}
+                  className="rounded-lg bg-red-700 px-3 py-2 text-sm text-white disabled:opacity-60">
+                  {deleting ? "Siliniyor…" : "Kalıcı olarak sil"}
+                </button>
+              </div>
+            </dialog>
 
-              <Field label="Grup Anahtarı">
-                <input
-                  value={form.groupKey}
-                  onChange={(e) => set("groupKey", e.target.value)}
-                  className="w-full rounded-lg border px-3 py-2 text-sm"
-                />
-              </Field>
+            <p className="text-xs text-gray-600">
+              İlk fotoğraf kapak olarak kullanılır. Yüklediğin fotoğrafları ve yeni sıralamayı ürüne uygulamak için Kaydet’e bas. Silme, onaydan sonra hemen uygulanır.
+            </p>
 
-              <Field label="Slug">
-                <input
-                  value={form.slug}
-                  onChange={(e) => set("slug", e.target.value)}
-                  className="w-full rounded-lg border px-3 py-2 text-sm"
-                />
-              </Field>
+            {previewLoading ? (
+              <div className="text-sm text-gray-500">Fotoğraflar yükleniyor...</div>
+            ) : photoNames.length ? (
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(8rem,10rem))] gap-3">
+                {photoNames.map((name, index) => {
+                  const img = previewsByName.get(name);
+                  return (
+                    <div key={name} data-photo-name={name} className="overflow-hidden rounded-xl border bg-white">
+                      <div className="relative flex aspect-square items-center justify-center overflow-hidden bg-gray-100">
+                        {img?.url ? (
+                          <Image unoptimized width={320} height={320} src={img.url} alt={name} draggable={false} className="h-full w-full object-contain" />
+                        ) : (
+                          <div className="p-4 text-center text-xs text-red-600">Görsel yüklenemedi</div>
+                        )}
+                        {index === 0 && (
+                          <span className="absolute left-2 top-2 rounded bg-black/80 px-2 py-1 text-xs font-semibold text-white">Kapak</span>
+                        )}
+                        <button type="button" disabled={imageBusy || photoNames.length < 2}
+                          aria-label={name + " fotoğrafını sürükle"} title="Sürükleyerek sırala"
+                          className={"absolute right-2 top-2 touch-none rounded bg-white p-2 text-gray-800 shadow disabled:opacity-50 " + (dragging ? "cursor-grabbing" : "cursor-grab")}
+                          onPointerDown={(event) => {
+                            if (event.button !== 0 || !event.isPrimary) return;
+                            event.currentTarget.setPointerCapture(event.pointerId);
+                            setDragging(true);
+                          }}
+                          onLostPointerCapture={() => setDragging(false)}
+                          onPointerUp={(event) => {
+                            if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+                            const target = document.elementFromPoint(event.clientX, event.clientY);
+                            movePhoto(name, target?.closest("[data-photo-name]")?.dataset.photoName);
+                          }}>
+                          <GripVertical size={16} aria-hidden="true" />
+                        </button>
+                      </div>
+                      <div className="space-y-2 p-3">
+                        <div className="break-all font-mono text-[11px] text-gray-700">{name}</div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div className="flex gap-2">
+                            <button type="button" disabled={imageBusy || index === 0}
+                              aria-label={name + " fotoğrafını öne al"} className="px-1 disabled:opacity-40"
+                              onClick={() => movePhoto(name, photoNames[index - 1])}>←</button>
+                            <button type="button" disabled={imageBusy || index === photoNames.length - 1}
+                              aria-label={name + " fotoğrafını arkaya al"} className="px-1 disabled:opacity-40"
+                              onClick={() => movePhoto(name, photoNames[index + 1])}>→</button>
+                          </div>
+                          {img?.url && <a href={img.url} target="_blank" rel="noreferrer" className="text-blue-700 hover:underline">Büyüt</a>}
+                          <button type="button" disabled={imageBusy} onClick={() => openDeleteDialog({ name, url: img?.url })}
+                            className="text-red-700 hover:underline disabled:opacity-50">Sil</button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-dashed bg-gray-50 p-5">
+                <div className="text-sm font-semibold text-gray-800">Bu ürüne ait fotoğraf yok.</div>
+                <div className="mt-1 text-xs text-gray-600">Aşağıdan bir veya birden fazla fotoğraf ekleyebilirsin.</div>
+              </div>
+            )}
 
-              <Field label="Kategori">
-                <input
-                  value={form.category}
-                  onChange={(e) => set("category", e.target.value)}
-                  className="w-full rounded-lg border px-3 py-2 text-sm"
-                />
-              </Field>
+            {uploadInfo ? (
+              <div className="rounded-lg border bg-gray-50 p-3 text-xs text-gray-700">
+                <div className="flex items-center gap-2 font-semibold">
+                  <UploadCloud className="h-4 w-4" />
+                  Fotoğraf yükleme
+                </div>
+                <div>
+                  {uploadInfo.stage === "uploading" ? "Yükleniyor" : "Tamamlandı"}:{" "}
+                  <b>{uploadInfo.filename}</b> ({uploadInfo.index + 1}/{uploadInfo.total})
+                </div>
+              </div>
+            ) : null}
 
-              <Field label="Kategori Anahtarı">
-                <input
-                  value={form.categoryKey}
-                  onChange={(e) => {
-                    set("categoryKey", e.target.value);
-                    set("main_category", e.target.value);
-                  }}
-                  className="w-full rounded-lg border px-3 py-2 text-sm"
-                />
-              </Field>
-
-              <Field label="Ana Kategori" hint="Admin uyumluluk alanı">
-                <input
-                  value={form.main_category}
-                  onChange={(e) => set("main_category", e.target.value)}
-                  className="w-full rounded-lg border px-3 py-2 text-sm"
-                />
-              </Field>
-
-              <Field label="Alt Kategori">
-                <input
-                  value={form.subcategory}
-                  onChange={(e) => set("subcategory", e.target.value)}
-                  className="w-full rounded-lg border px-3 py-2 text-sm"
-                />
-              </Field>
-
-              <Field label="Alt Kategori Anahtarı">
-                <input
-                  value={form.subcategoryKey}
-                  onChange={(e) => {
-                    set("subcategoryKey", e.target.value);
-                    set("sub_category", e.target.value);
-                  }}
-                  className="w-full rounded-lg border px-3 py-2 text-sm"
-                />
-              </Field>
-
-              <Field label="Alt Kategori Kısa Alanı" hint="Admin uyumluluk alanı">
-                <input
-                  value={form.sub_category}
-                  onChange={(e) => set("sub_category", e.target.value)}
-                  className="w-full rounded-lg border px-3 py-2 text-sm"
-                />
-              </Field>
+            <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center">
+              <input ref={fileRef} type="file" accept="image/*" multiple className="block w-full text-sm" />
+              <button
+                onClick={onUploadPhotos}
+                disabled={imageBusy}
+                className="inline-flex items-center gap-2 rounded-lg border bg-white px-4 py-2 hover:bg-gray-50 disabled:opacity-60"
+              >
+                <UploadCloud className="h-4 w-4" />
+                {uploading ? "Yükleniyor..." : "Fotoğraf yükle"}
+              </button>
             </div>
+
           </Section>
 
           <Section title="Teknik Bilgiler" description="Ürünün teknik ve fiziksel özellikleri">
@@ -944,26 +1000,9 @@ export default function ProductDetailEditPage() {
                 />
               </Field>
 
-              <Field
-                label={
-                  t("admin.products.fields.unitType") === "admin.products.fields.unitType"
-                    ? "Birim Tipi"
-                    : t("admin.products.fields.unitType")
-                }
-              >
-                <select
-                  value={form.unitType}
-                  onChange={(e) => set("unitType", e.target.value)}
-                  className="w-full rounded-lg border px-3 py-2 text-sm"
-                >
-                  <option value="">{t("common.select")}</option>
-                  {UNIT_TYPE_OPTIONS.map((option) => (
-                    <option key={option} value={option}>
-                      {t(`productDetail.packaging.unitType.${option}`)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              <CatalogSelect label="Birim tipi" value={form.unitType}
+                options={Object.entries(UNIT_TYPE_OPTIONS).map(([key, label]) => ({ key, label }))}
+                onChange={(value) => set("unitType", value)} />
 
               <Field label="Yakıt Tipi">
                 <input
@@ -1001,14 +1040,6 @@ export default function ProductDetailEditPage() {
 
           <Section title="Medya ve Linkler" description="Dış kaynak bağlantıları ve türetilmiş medya alanları">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Field label="Ana Görsel Kodu">
-                <input
-                  value={form.imageBase}
-                  onChange={(e) => set("imageBase", e.target.value)}
-                  className="w-full rounded-lg border px-3 py-2 text-sm"
-                />
-              </Field>
-
               <Field label="Video Bağlantısı">
                 <input
                   value={form.videoUrl}
@@ -1035,7 +1066,75 @@ export default function ProductDetailEditPage() {
             </div>
           </Section>
 
-          <Section title="Meta ve Zaman Bilgileri" description="İçe aktarma ve sistem metadata alanları">
+          <details className="space-y-4 rounded-xl border border-slate-200 p-4">
+            <summary className="cursor-pointer text-sm font-semibold text-slate-900">Gelişmiş</summary>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <Field label="Belge ID" hint="Firestore belge kimliği">
+                <input value={form.id} disabled className="w-full rounded-lg border bg-gray-50 px-3 py-2 text-sm" />
+              </Field>
+
+              <Field label="Stok Kodu" hint="Uyumluluk alanı">
+                <input
+                  value={form.stock_code}
+                  disabled
+                  className="w-full rounded-lg border bg-gray-50 px-3 py-2 text-sm"
+                />
+              </Field>
+
+              <Field label="SKU" hint="Belge anahtarıyla uyumlu tutulur">
+                <input
+                  value={form.sku}
+                  disabled
+                  className="w-full rounded-lg border bg-gray-50 px-3 py-2 text-sm"
+                />
+              </Field>
+
+              <Field label="Sıra">
+                <input
+                  type="number"
+                  value={form.order}
+                  onChange={(e) => set("order", e.target.value)}
+                  className="w-full rounded-lg border px-3 py-2 text-sm"
+                />
+              </Field>
+
+              <Field label="Liste Sırası">
+                <input
+                  type="number"
+                  value={form.sortOrder}
+                  onChange={(e) => set("sortOrder", e.target.value)}
+                  className="w-full rounded-lg border px-3 py-2 text-sm"
+                />
+              </Field>
+
+              <Field label="Popülerlik">
+                <input
+                  value={form.popular}
+                  onChange={(e) => set("popular", e.target.value)}
+                  className="w-full rounded-lg border px-3 py-2 text-sm"
+                />
+              </Field>
+              <Field label="Ana Görsel Kodu">
+                <input
+                  value={form.imageBase}
+                  onChange={(e) => set("imageBase", e.target.value)}
+                  className="w-full rounded-lg border px-3 py-2 text-sm"
+                />
+              </Field>
+
+              <Field label="Web adresi (slug)">
+                <input value={form.slug} onChange={(event) => set("slug", event.target.value)}
+                  className="w-full rounded-lg border px-3 py-2 text-sm" />
+              </Field>
+            </div>
+            <Field label="Arama Metni">
+              <textarea
+                value={form.searchText}
+                onChange={(e) => set("searchText", e.target.value)}
+                className="min-h-[90px] w-full rounded-lg border px-3 py-2 text-sm"
+              />
+            </Field>
+
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Field label="Oluşturulma Tarihi" hint="Salt okunur">
                 <input
@@ -1061,7 +1160,48 @@ export default function ProductDetailEditPage() {
                 className="min-h-[180px] w-full rounded-lg border px-3 py-2 font-mono text-xs"
               />
             </Field>
-          </Section>
+          </details>
+
+          <section className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4">
+            <h2 className="text-sm font-semibold text-red-900">Kalıcı silme</h2>
+            <p className="text-sm text-red-900">
+              Ürünün Firestore kaydını ve yalnızca bu ürüne ait fotoğrafları kaldırır.
+            </p>
+            <button type="button" disabled={imageBusy}
+              onClick={() => {
+                setProductDeleteCode("");
+                setProductDeleteError("");
+                productDeleteDialog.current.showModal();
+              }}
+              className="rounded-lg border border-red-300 bg-white px-3 py-2 text-sm font-semibold text-red-800 hover:bg-red-100 disabled:opacity-50">
+              Ürünü kalıcı sil
+            </button>
+
+            <dialog ref={productDeleteDialog} aria-labelledby="delete-product-title"
+              onCancel={(event) => { if (productDeleting) event.preventDefault(); }}
+              className="m-auto w-[min(28rem,calc(100%-2rem))] rounded-xl border border-slate-200 bg-white p-5 shadow-xl backdrop:bg-black/50">
+              <form onSubmit={deleteProduct} className="space-y-4">
+                <h2 id="delete-product-title" className="text-lg font-semibold text-slate-900">Ürün kalıcı olarak silinsin mi?</h2>
+                <p className="text-sm text-slate-700">
+                  {savedForm.name || savedForm.name_tr || productId} web kataloğundan kaldırılır. Ürün kaydı ve yalnızca bu ürüne ait fotoğraflar silinir. Bu işlem geri alınamaz.
+                </p>
+                <Field label={<span>Onaylamak için <strong className="font-mono">{productId}</strong> yazın</span>}>
+                  <input type="text" value={productDeleteCode} disabled={productDeleting}
+                    autoComplete="off" onChange={(event) => setProductDeleteCode(event.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                </Field>
+                {productDeleteError && <p role="alert" className="text-sm text-red-700">{productDeleteError}</p>}
+                <div className="flex flex-wrap justify-end gap-2">
+                  <button type="button" disabled={productDeleting} onClick={() => productDeleteDialog.current.close()}
+                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-50">Vazgeç</button>
+                  <button type="submit" disabled={imageBusy || productDeleteCode.trim() !== productId}
+                    className="rounded-lg bg-red-700 px-3 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50">
+                    {productDeleting ? "Siliniyor…" : "Kalıcı sil"}
+                  </button>
+                </div>
+              </form>
+            </dialog>
+          </section>
         </>
       )}
     </div>
