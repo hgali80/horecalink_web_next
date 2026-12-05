@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
+import * as productInput from "../app/lib/productInput.mjs";
 import { getStoredProductImageNames } from "../app/lib/productImageNames.mjs";
 
 const source = readFileSync(new URL("../app/satissitok/services/productService.js", import.meta.url), "utf8")
@@ -22,6 +23,7 @@ function createHarness({ webOk = true, whatsappOk = true } = {}) {
     doc: (_db, _collection, id) => id,
     getDoc: async () => snapshot(),
     getStoredProductImageNames,
+    ...productInput,
     serverTimestamp: () => "timestamp",
     updateDoc: commit,
     runTransaction: (_db, action) => action({ get: snapshot, update: commit }),

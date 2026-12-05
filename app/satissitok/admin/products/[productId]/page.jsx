@@ -111,6 +111,8 @@ function buildInitialForm(product) {
     badge: normalizeBadgeValue(product.badge),
     name: product.name ?? "",
     name_tr: product.name_tr ?? "",
+    seoTitle: product.seoTitle ?? "",
+    metaDescription: product.metaDescription ?? "",
     shortDescription: product.shortDescription ?? "",
     description: product.description ?? "",
     specs: product.specs ?? "",
@@ -809,6 +811,17 @@ function ProductEditor({ productId }) {
                 />
               </Field>
             </div>
+          </Section>
+
+          <Section title="Rusça SEO">
+            <Field label="SEO başlığı">
+              <input value={form.seoTitle} onChange={(event) => set("seoTitle", event.target.value)}
+                className="w-full rounded-lg border px-3 py-2 text-sm" />
+            </Field>
+            <Field label="Meta açıklaması">
+              <textarea value={form.metaDescription} onChange={(event) => set("metaDescription", event.target.value)}
+                className="w-full rounded-lg border px-3 py-2 text-sm" />
+            </Field>
           </Section>
 
           <Section id="product-photos" title="Fotoğraflar">
