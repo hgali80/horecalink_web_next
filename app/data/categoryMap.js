@@ -183,26 +183,19 @@ export const categoryMap = {
     "categoryLabel": "tencere-tava-ve-pisirme-kaplari",
     "subLabel": "tencereler"
   },
-  "copper-cezves": {
-    "groupKey": "equipment",
-    "categoryKey": "copper-products-and-serving-equipment",
-    "groupLabel": "ekipman",
-    "categoryLabel": "bakir-urunler-ve-sunum-ekipmanlari",
-    "subLabel": "bakir-cezveler"
-  },
-  "copper-pans": {
-    "groupKey": "equipment",
-    "categoryKey": "copper-products-and-serving-equipment",
-    "groupLabel": "ekipman",
-    "categoryLabel": "bakir-urunler-ve-sunum-ekipmanlari",
-    "subLabel": "bakir-tavalar"
-  },
   "copper-serving-products": {
     "groupKey": "equipment",
     "categoryKey": "copper-products-and-serving-equipment",
     "groupLabel": "ekipman",
-    "categoryLabel": "bakir-urunler-ve-sunum-ekipmanlari",
+    "categoryLabel": "bakir-urunler",
     "subLabel": "bakir-sunum-urunleri"
+  },
+  "copper-tea-boilers": {
+    "groupKey": "equipment",
+    "categoryKey": "copper-products-and-serving-equipment",
+    "groupLabel": "ekipman",
+    "categoryLabel": "bakir-urunler",
+    "subLabel": "bakir-cay-kazanlari"
   },
   "crepe-and-pancake-machines": {
     "groupKey": "equipment",

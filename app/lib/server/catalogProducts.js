@@ -4,29 +4,26 @@ import { unstable_cache } from "next/cache";
 import { getFirestore } from "firebase-admin/firestore";
 
 import { normalizeProduct } from "../firestore/products";
-import { canonicalCatalogKey } from "../catalog/catalogKeys";
+import { getCatalogProductFilters } from "../catalog/catalogProductFilters";
 import { compareProductsByCategoryOrder } from "../catalog/productSort";
 import { getAdminApp } from "./firebaseAdmin";
 import { PUBLIC_PRODUCTS_CACHE_TAG } from "./cacheTags";
 
 const getCachedCatalogProducts = unstable_cache(
-  async (groupKey, categoryKey, subcategoryKey) => {
-    let query = getFirestore(getAdminApp())
-      .collection("products")
-      .where("groupKey", "==", groupKey)
-      .where("active", "==", true)
-      .where("webPublished", "==", true);
+  async (filters) => {
+    const products = getFirestore(getAdminApp()).collection("products");
+    const snapshots = await Promise.all(filters.map(async (constraints) => {
+      let query = products.where("active", "==", true).where("webPublished", "==", true);
+      for (const constraint of constraints) query = query.where(...constraint);
+      return query.get();
+    }));
 
-    if (categoryKey) query = query.where("categoryKey", "==", categoryKey);
-    if (subcategoryKey) query = query.where("subcategoryKey", "==", subcategoryKey);
-
-    const snapshot = await query.get();
-
-    return snapshot.docs
+    return snapshots.flatMap((snapshot) => snapshot.docs)
+      .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
       .map(normalizeProduct)
       .sort(compareProductsByCategoryOrder);
   },
-  ["public-catalog-listing-admin-v1"],
+  ["public-catalog-listing-admin-v2"],
   { revalidate: 300, tags: [PUBLIC_PRODUCTS_CACHE_TAG] }
 );
 
@@ -35,9 +32,5 @@ export function getServerCatalogProducts({
   categoryKey = null,
   subcategoryKey = null,
 }) {
-  return getCachedCatalogProducts(
-    canonicalCatalogKey("group", groupKey),
-    categoryKey ? canonicalCatalogKey("main", categoryKey) : null,
-    subcategoryKey ? canonicalCatalogKey("sub", subcategoryKey) : null
-  );
+  return getCachedCatalogProducts(getCatalogProductFilters({ groupKey, categoryKey, subcategoryKey }));
 }

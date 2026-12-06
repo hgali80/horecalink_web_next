@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import xlsx from "xlsx";
+import { normalizeCopperCatalogRow } from "./copper-catalog-sync.mjs";
 
 const projectRoot = process.cwd();
 const excelPath = process.argv[2];
@@ -68,7 +69,7 @@ for (const item of Object.values(existingMap)) {
 const tree = new Map();
 
 // İlk satır Excel'deki alan açıklamalarıdır; ürün verisi değildir.
-for (const row of rows.slice(1)) {
+for (const row of rows.slice(1).map(normalizeCopperCatalogRow)) {
   const groupKey = text(row.groupKey);
   const categoryKey = text(row.categoryKey);
   const subcategoryKey = text(row.subcategoryKey);

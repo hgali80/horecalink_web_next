@@ -307,7 +307,7 @@ export function getGroupLabel({ t, lang, groupKey, fallback }) {
 }
 
 export function getMainCategoryLabel({ t, lang, categoryKey, fallback }) {
-  categoryKey = legacyCatalogKey("main", categoryKey);
+  categoryKey = legacyCatalogKey("main", canonicalCatalogKey("main", categoryKey));
   const override = getOverrideLabel("main", categoryKey, lang);
   if (override) return override;
 
@@ -330,7 +330,7 @@ export function getMainCategoryLabel({ t, lang, categoryKey, fallback }) {
 }
 
 export function getSubcategoryLabel({ t, lang, subcategoryKey, fallback }) {
-  subcategoryKey = legacyCatalogKey("sub", subcategoryKey);
+  subcategoryKey = legacyCatalogKey("sub", canonicalCatalogKey("sub", subcategoryKey));
   const override = getOverrideLabel("sub", subcategoryKey, lang);
   if (override) return override;
 

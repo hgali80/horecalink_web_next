@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import xlsx from "xlsx";
+import { normalizeCopperCatalogRow } from "./copper-catalog-sync.mjs";
 
 const projectRoot = process.cwd();
 const excelPath =
@@ -42,7 +43,7 @@ if (!equipmentRows.length) {
 
 const equipmentTree = new Map();
 
-for (const row of equipmentRows) {
+for (const row of equipmentRows.map(normalizeCopperCatalogRow)) {
   const groupLabel = String(row.group || "").trim();
   const categoryKey = String(row.categoryKey || "").trim();
   const categoryLabel = String(row.category || "").trim();

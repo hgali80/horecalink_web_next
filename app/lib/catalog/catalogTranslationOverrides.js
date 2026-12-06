@@ -8,6 +8,12 @@ export const categoryTranslationOverrides = {
     },
   },
   main: {
+    "bakir-urunler-ve-sunum-ekipmanlari": {
+      tr: "Bakır Ürünler",
+      ru: "Медные изделия",
+      kz: "Мыс бұйымдар",
+      en: "Copper Products",
+    },
     aspiratorler: {
       tr: "Aspiratorler",
       ru: "Вытяжные системы",
@@ -22,6 +28,13 @@ export const categoryTranslationOverrides = {
     },
   },
   sub: {
+    "bakir-sunum-urunleri": { tr: "Bakır sunum ürünleri" },
+    "bakir-cay-kazanlari": {
+      tr: "Bakır çay kazanları",
+      ru: "Медные кипятильники для чая",
+      kz: "Мыс шай қайнатқыштары",
+      en: "Copper Tea Boilers",
+    },
     "bulasik-makinesi-basketi-rafi": {
       tr: "Bulasik Makinesi Basketi Rafi",
       ru: "Полка для корзин посудомоечной машины",

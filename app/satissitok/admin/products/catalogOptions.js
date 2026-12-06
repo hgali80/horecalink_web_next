@@ -1,4 +1,6 @@
 import { categoryMap } from "@/app/data/categoryMap";
+import { COPPER_CATEGORY, COPPER_SERVING, COPPER_TEA_BOILERS } from "@/app/data/copperCatalog";
+import { getMainCategoryLabel, getSubcategoryLabel } from "@/app/lib/catalog/catalogLabels";
 
 export const GROUP_OPTIONS = Array.from(
   Object.values(categoryMap).reduce((acc, item) => {
@@ -16,6 +18,9 @@ export const CATEGORY_OPTIONS = Array.from(
       acc.set(compositeKey, {
         key: item.categoryKey,
         label: item.categoryLabel,
+        displayLabel: item.categoryKey === COPPER_CATEGORY
+          ? getMainCategoryLabel({ lang: "tr", categoryKey: item.categoryKey })
+          : item.categoryLabel,
         groupKey: item.groupKey,
       });
     }
@@ -26,6 +31,9 @@ export const CATEGORY_OPTIONS = Array.from(
 export const SUBCATEGORY_OPTIONS = Object.entries(categoryMap).map(([key, item]) => ({
   key,
   label: item.subLabel,
+  displayLabel: [COPPER_SERVING, COPPER_TEA_BOILERS].includes(key)
+    ? getSubcategoryLabel({ lang: "tr", subcategoryKey: key })
+    : item.subLabel,
   groupKey: item.groupKey,
   categoryKey: item.categoryKey,
 }));

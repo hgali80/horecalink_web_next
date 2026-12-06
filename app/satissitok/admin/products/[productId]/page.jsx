@@ -87,7 +87,7 @@ function CatalogSelect({ label, value, options, onChange }) {
         className="w-full rounded-lg border px-3 py-2 text-sm">
         <option value="">Seçiniz</option>
         {legacyValue && <option value={value}>{value} (mevcut kayıt)</option>}
-        {options.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+        {options.map((option) => <option key={option.key} value={option.key}>{option.displayLabel || option.label}</option>)}
       </select>
     </Field>
   );

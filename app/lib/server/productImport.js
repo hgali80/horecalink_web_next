@@ -6,6 +6,8 @@ import path from "path";
 import * as xlsx from "xlsx";
 import { FieldValue } from "firebase-admin/firestore";
 import { loadProductImageIndex } from "./productImageInventory";
+import { categoryMap } from "../../data/categoryMap";
+import { COPPER_CATEGORY } from "../../data/copperCatalog";
 import { mergeDiscoveredProductImageNames } from "../productImageNames.mjs";
 
 export const DEFAULT_IMPORT_PATH = "D:\\web uygulaması araçları\\horecalink_urunleri_tam_liste.xlsx";
@@ -335,6 +337,15 @@ function buildProductPayload(rowObject, rowNumber) {
   const sku = toText(rowObject.sku) || id;
   const category = toText(rowObject.category);
   const subcategory = toText(rowObject.subcategory);
+  const groupKey = toText(rowObject.groupKey);
+  const categoryKey = toText(rowObject.categoryKey);
+  const subcategoryKey = toText(rowObject.subcategoryKey);
+  const catalogEntry = categoryMap[subcategoryKey];
+  if (categoryKey === COPPER_CATEGORY || catalogEntry?.categoryKey === COPPER_CATEGORY) {
+    if (catalogEntry?.categoryKey !== categoryKey || catalogEntry.groupKey !== groupKey) {
+      throw new Error(`Satir ${rowNumber}: Bakir urun kategori anahtarlari gecersiz (${sku}).`);
+    }
+  }
   const imageSource = hasValue(rowObject.image_names)
     ? rowObject.image_names
     : rowObject.imageBase;
@@ -356,9 +367,9 @@ function buildProductPayload(rowObject, rowNumber) {
     subcategory,
     main_category: category,
     sub_category: subcategory,
-    groupKey: toText(rowObject.groupKey),
-    categoryKey: toText(rowObject.categoryKey),
-    subcategoryKey: toText(rowObject.subcategoryKey),
+    groupKey,
+    categoryKey,
+    subcategoryKey,
     shortDescription: toText(rowObject.shortDescription),
     description: normalizeLineBreaks(rowObject.description),
     specs: normalizeLineBreaks(rowObject.specs),

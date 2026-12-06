@@ -10,7 +10,7 @@ import {
 } from "firebase/firestore";
 import { db } from "../../../firebase";
 import { compareProductsByCategoryOrder, getProductOrderValue } from "../catalog/productSort";
-import { canonicalCatalogKey } from "../catalog/catalogKeys";
+import { getCatalogProductFilters } from "../catalog/catalogProductFilters";
 import { getProductFamilyKey, getProductFamilySkus, groupProductFamilies } from "../catalog/productFamilies";
 
 function asBoolean(value, fallback = false) {
@@ -201,27 +201,15 @@ export async function getCatalogProducts({
   categoryKey = null,
   subcategoryKey = null,
 }) {
-  groupKey = canonicalCatalogKey("group", groupKey);
-  categoryKey = canonicalCatalogKey("main", categoryKey);
-  subcategoryKey = canonicalCatalogKey("sub", subcategoryKey);
-  const constraints = [
-    where("groupKey", "==", groupKey),
-    where("active", "==", true),
-    where("webPublished", "==", true),
-  ];
-
-  if (categoryKey) {
-    constraints.push(where("categoryKey", "==", categoryKey));
-  }
-
-  if (subcategoryKey) {
-    constraints.push(where("subcategoryKey", "==", subcategoryKey));
-  }
-
-  const q = query(collection(db, "products"), ...constraints);
-  const snapshot = await getDocs(q);
-
-  return snapshot.docs.map(normalizeProduct).sort(sortProducts);
+  const snapshots = await Promise.all(getCatalogProductFilters({ groupKey, categoryKey, subcategoryKey })
+    .map((constraints) => getDocs(query(
+      collection(db, "products"),
+      where("active", "==", true),
+      where("webPublished", "==", true),
+      ...constraints.map((constraint) => where(...constraint))
+    ))));
+  return snapshots.flatMap((snapshot) => snapshot.docs)
+    .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0).map(normalizeProduct).sort(sortProducts);
 }
 
 export async function getProductBySlug(slug) {

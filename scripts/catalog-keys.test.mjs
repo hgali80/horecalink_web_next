@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { getCatalogProductFilters } from '../app/lib/catalog/catalogProductFilters.js';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { categoryMap } from '../app/data/categoryMap.js';
@@ -62,7 +63,7 @@ test('Firestore catalog queries use canonical keys and retain publication guards
   let constraints;
   const source = fs.readFileSync('app/lib/firestore/products.js', 'utf8')
     .replace(/import\s+[\s\S]*?from\s+"[^"]+";\s*/g, '').replace(/export\s+/g, '');
-  const context = vm.createContext({ canonicalCatalogKey, db: {}, collection: () => 'products',
+  const context = vm.createContext({ getCatalogProductFilters, db: {}, collection: () => 'products',
     where: (field, op, value) => ({ field, op, value }),
     query: (_, ...filters) => { constraints = filters; return filters; },
     getDocs: async () => ({ docs: [] }),
@@ -72,4 +73,53 @@ test('Firestore catalog queries use canonical keys and retain publication guards
   assert.deepEqual(Object.fromEntries(constraints.map(({field, value}) => [field, value])), {
     groupKey: 'stainless-steel', categoryKey: 'worktables', subcategoryKey: 'plain-worktables', active: true, webPublished: true,
   });
+});
+
+test('copper navigation, labels and legacy redirects use the same keys', async () => {
+  const copper = 'copper-products-and-serving-equipment';
+  const serving = 'copper-serving-products';
+  const boilers = 'copper-tea-boilers';
+  const labels = labelsHarness();
+  assert.deepEqual(categoryData.equipment.mainCategories[copper], [serving, boilers]);
+  assert.equal(legacyCatalogKey('main', copper), 'bakir-urunler-ve-sunum-ekipmanlari');
+
+  for (const lang of ['tr', 'ru', 'kz', 'en']) {
+    assert.equal(labels.getMainCategoryLabel({ lang, categoryKey: copper }),
+      categoryTranslationOverrides.main['bakir-urunler-ve-sunum-ekipmanlari'][lang]);
+    assert.equal(labels.getSubcategoryLabel({ lang, subcategoryKey: boilers }),
+      categoryTranslationOverrides.sub['bakir-cay-kazanlari'][lang]);
+  }
+
+  const { default: config } = await import('../next.config.js');
+  const redirects = await config.redirects();
+  for (const sub of ['copper-cezves', 'copper-pans', 'bakir-cezveler', 'bakir-tavalar']) {
+    assert.equal(canonicalCatalogKey('sub', sub), serving);
+    assert.equal(categoryMap[sub], undefined);
+    assert.deepEqual(redirects.find(({ source }) => source === `/catalog/equipment/${copper}/${sub}`), {
+      source: `/catalog/equipment/${copper}/${sub}`,
+      destination: `/catalog/equipment/${copper}/${serving}`,
+      permanent: true,
+    });
+  }
+});
+
+test('catalog filters include the five boilers before and after migration without duplicating records', () => {
+  const copper = 'copper-products-and-serving-equipment';
+  const tea = 'tea-coffee-and-beverage-equipment';
+  const groupKey = 'equipment';
+  const entries = [
+    { sku: '101811', groupKey, categoryKey: tea, subcategoryKey: 'tea-machines' },
+    { sku: 101812, groupKey, categoryKey: copper, subcategoryKey: 'copper-tea-boilers' },
+    { sku: '101983', groupKey, categoryKey: copper, subcategoryKey: 'copper-pans' },
+    { sku: 'steel', groupKey, categoryKey: tea, subcategoryKey: 'tea-machines' },
+    { sku: 'other-copper', groupKey, categoryKey: copper, subcategoryKey: 'copper-tea-boilers' },
+  ];
+  const listed = (categoryKey, subcategoryKey) => getCatalogProductFilters({ groupKey, categoryKey, subcategoryKey })
+    .flatMap(filters => entries.filter(entry => filters.every(([key, operator, value]) =>
+      operator === 'in' ? value.includes(entry[key]) : entry[key] === value)))
+    .map(entry => String(entry.sku)).sort();
+  assert.deepEqual(listed(copper, 'copper-tea-boilers'), ['101811', '101812', 'other-copper']);
+  assert.deepEqual(listed(tea, 'tea-machines'), ['101811', '101812', 'steel']);
+  assert.deepEqual(listed(copper, 'copper-serving-products'), ['101983']);
+  assert.deepEqual(listed(copper), ['101811', '101812', '101983', 'other-copper']);
 });

@@ -29,9 +29,8 @@ export const categoryData = {
         "wok-pans"
       ],
       "copper-products-and-serving-equipment": [
-        "copper-cezves",
-        "copper-pans",
-        "copper-serving-products"
+        "copper-serving-products",
+        "copper-tea-boilers"
       ],
       "cutting-boards-and-worktops": [
         "cutting-boards-and-accessories",

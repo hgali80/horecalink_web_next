@@ -313,7 +313,7 @@ export default function NewProductPage() {
                 <option value="">Seçiniz</option>
                 {GROUP_OPTIONS.map((option) => (
                   <option key={option.key} value={option.key}>
-                    {option.label}
+                    {option.displayLabel || option.label}
                   </option>
                 ))}
               </select>
@@ -329,7 +329,7 @@ export default function NewProductPage() {
                 <option value="">Seçiniz</option>
                 {selectedCategories.map((option) => (
                   <option key={`${option.groupKey}-${option.key}`} value={option.key}>
-                    {option.label}
+                    {option.displayLabel || option.label}
                   </option>
                 ))}
               </select>
@@ -345,7 +345,7 @@ export default function NewProductPage() {
                 <option value="">Seçiniz</option>
                 {selectedSubcategories.map((option) => (
                   <option key={option.key} value={option.key}>
-                    {option.label}
+                    {option.displayLabel || option.label}
                   </option>
                 ))}
               </select>
