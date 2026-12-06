@@ -1,6 +1,7 @@
 "use client";
 
 import { calculateErpVatLine, summarizeErpVat } from "../_services/erpVat";
+import { hasErpDocumentProduct } from "../_services/erpDocumentItems";
 
 import ErpCashAccountSelect from "./ErpCashAccountSelect";
 
@@ -291,21 +292,26 @@ export default function ErpDocumentEditor({ kind, documentId = "" }) {
     });
   }, [form.cariId, form.docType, form.items, isSales, priceMemory.purchases, priceMemory.sales, stockBalanceMap]);
 
-  const vatSummary = useMemo(() => summarizeErpVat(calculatedItems), [calculatedItems]);
-  const hasKnownVat = calculatedItems.some((item) => item.vatRate > 0);
-  const hasUnknownVat = form.docType === "R" && calculatedItems.some((item) => item.vatMode === "unknown");
+  const productItems = useMemo(() => calculatedItems.filter(hasErpDocumentProduct), [calculatedItems]);
+  const vatSummary = useMemo(() => summarizeErpVat(productItems), [productItems]);
+  const hasKnownVat = productItems.some((item) => item.vatRate > 0);
+  const hasUnknownVat = form.docType === "R" && productItems.some((item) => item.vatMode === "unknown");
   const goodsTotal = useMemo(
-    () => round2(calculatedItems.reduce((sum, item) => sum + num(item.lineTotal, 0), 0)),
-    [calculatedItems]
+    () => round2(productItems.reduce((sum, item) => sum + num(item.lineTotal, 0), 0)),
+    [productItems]
   );
   const additionalCostTotal = useMemo(() => round2(form.additionalCostTotal), [form.additionalCostTotal]);
   const costedItems = useMemo(
-    () => allocateAdditionalCost(calculatedItems, additionalCostTotal).map((item) => {
+    () => allocateAdditionalCost(productItems, additionalCostTotal).map((item) => {
       const grossProfitLine = round2(num(item.lineTotal, 0) - num(item.baseCostLineTotal, 0));
       const netProfitLine = round2(num(item.lineTotal, 0) - num(item.effectiveLineCost, 0));
       return { ...item, grossProfitLine, netProfitLine };
     }),
-    [additionalCostTotal, calculatedItems]
+    [additionalCostTotal, productItems]
+  );
+  const costedItemsById = useMemo(
+    () => new Map(costedItems.map((item) => [item.rowId, item])),
+    [costedItems]
   );
   const documentTotal = useMemo(
     () => round2(vatSummary.grossTotal + (isSales ? 0 : additionalCostTotal)),
@@ -391,7 +397,7 @@ export default function ErpDocumentEditor({ kind, documentId = "" }) {
                     manualUnitCost: item?.manualUnitCost ? String(num(item.manualUnitCost, 0)) : "",
                     notes: text(item.notes),
                   }))
-                : [emptyItem()],
+                : [],
               documentNo: text(existingDocument.documentNo),
               invoiceNo: text(existingDocument.invoiceNo),
               instantPaymentEnabled: existingDocument?.payment?.enabled === true,
@@ -536,13 +542,10 @@ export default function ErpDocumentEditor({ kind, documentId = "" }) {
   }
 
   function removeItem(rowId) {
-    setForm((current) => {
-      const nextItems = (current.items || []).filter((item) => item.rowId !== rowId);
-      return {
-        ...current,
-        items: nextItems.length ? nextItems : [emptyItem()],
-      };
-    });
+    setForm((current) => ({
+      ...current,
+      items: current.items.filter((item) => item.rowId !== rowId),
+    }));
   }
 
   function duplicateItem(rowId) {
@@ -813,8 +816,9 @@ export default function ErpDocumentEditor({ kind, documentId = "" }) {
               </tr>
             </thead>
             <tbody>
-              {costedItems.length ? (
-                costedItems.map((item) => {
+              {calculatedItems.length ? (
+                calculatedItems.map((calculatedItem) => {
+                const item = costedItemsById.get(calculatedItem.rowId) ?? calculatedItem;
                 const rowExpanded = expandedRows[item.rowId] === true;
                 const purchaseHintPrimary =
                   item.purchaseHints.lastPurchaseByCari ||
@@ -835,6 +839,15 @@ export default function ErpDocumentEditor({ kind, documentId = "" }) {
                               aria-label={rowExpanded ? "Satiri kapat" : "Satiri ac"}
                             >
                               {rowExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removeItem(item.rowId)}
+                              aria-label="Satırı sil"
+                              className="mt-1 inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-rose-50 px-2 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                            >
+                              <Trash2 size={14} />
+                              Sil
                             </button>
                             <button
                               type="button"
@@ -932,7 +945,7 @@ export default function ErpDocumentEditor({ kind, documentId = "" }) {
                       </td>
                       <td className="px-3 py-3">
                         {isSales ? (
-                          <div className={`font-semibold ${item.netProfitLine >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
+                          <div className={`font-semibold ${num(item.netProfitLine) >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
                             {fmtMoney(item.netProfitLine)} KZT
                           </div>
                         ) : (
@@ -953,14 +966,6 @@ export default function ErpDocumentEditor({ kind, documentId = "" }) {
                           >
                             <CopyPlus size={14} />
                             Cogalt
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => removeItem(item.rowId)}
-                            className="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700"
-                          >
-                            <Trash2 size={14} />
-                            Sil
                           </button>
                         </div>
                       </td>

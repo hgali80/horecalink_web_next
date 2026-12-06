@@ -3,7 +3,7 @@ const vm = require("node:vm");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const ctx = vm.createContext({});
-for (const [file, names] of [["erpPriceMemoryService.js", ["resolveErpSalesPriceHints", "resolveErpPurchasePriceHints"]], ["erpVat.js", ["calculateErpVatLine", "summarizeErpVat"]], ["erpDocumentMutationService.js", ["normalizePayload"]], ["erpReportVat.js", ["buildReportVat"]], ["erpCustomerProductHistory.js", ["buildCustomerProductHistory"]]]) {
+for (const [file, names] of [["erpPriceMemoryService.js", ["resolveErpSalesPriceHints", "resolveErpPurchasePriceHints"]], ["erpVat.js", ["calculateErpVatLine", "summarizeErpVat"]], ["erpDocumentItems.js", ["hasErpDocumentProduct"]], ["erpDocumentMutationService.js", ["normalizePayload"]], ["erpReportVat.js", ["buildReportVat"]], ["erpCustomerProductHistory.js", ["buildCustomerProductHistory"]]]) {
   const source = fs.readFileSync(path.join(__dirname, "../app/satissitok/admin/erp/_services", file), "utf8").replace(/^import[\s\S]*?from\s+["'][^"']+["'];\s*/gm, "").replace(/^export /gm, "");
   vm.runInContext(`(() => { ${source}; Object.assign(globalThis, {${names.join(",")}}); })()`, ctx);
 }
@@ -12,7 +12,11 @@ for (const kind of ["sales", "purchases"]) {
     for (const docType of ["R", "F"]) {
       const taxed = docType === "R" && mode !== "unknown";
       const price = mode === "excluded" ? 100 : 116;
-      const data = ctx.normalizePayload(kind, { docType, vatMode: mode, items: [{ productName: "Test", quantity: 2, unitPrice: price }], additionalCostTotal: 10, instantPaymentEnabled: true, paidAmount: 50 });
+      const data = ctx.normalizePayload(kind, { docType, vatMode: mode, items: [
+        { productName: "Test", quantity: 2, unitPrice: price },
+        { productName: " ", quantity: 1, unitPrice: 50 },
+      ], additionalCostTotal: 10, instantPaymentEnabled: true, paidAmount: 50 });
+      assert.equal(data.items.length, 1);
       const expectedNet = taxed ? 200 : price * 2;
       const expectedVat = taxed ? 32 : 0;
       assert.equal(data.vatSummary.netTotal, expectedNet);

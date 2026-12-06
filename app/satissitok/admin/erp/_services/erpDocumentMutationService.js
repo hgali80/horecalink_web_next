@@ -11,6 +11,7 @@ import {
 } from "firebase/firestore";
 import { resolveErpSalesStockCost } from "./erpSalesStockCost";
 import { calculateErpVatLine, summarizeErpVat } from "./erpVat";
+import { hasErpDocumentProduct } from "./erpDocumentItems";
 import { db } from "@/firebase";
 import { ERP_COLLECTIONS } from "./erpCollections";
 import { assertErpCashAccountUsable } from "./erpCashAccountRules";
@@ -67,6 +68,7 @@ function getPaymentDirection(kind) {
 
 function normalizeItems(items = [], fallbackBucket = "R", vatMode = "unknown") {
   return (Array.isArray(items) ? items : [])
+    .filter(hasErpDocumentProduct)
     .map((item, index) => {
       const quantity = num(item?.quantity, 0);
       const unitPrice = num(item?.unitPrice, 0);
@@ -89,8 +91,7 @@ function normalizeItems(items = [], fallbackBucket = "R", vatMode = "unknown") {
         manualUnitCost: manualUnitCost > 0 ? round2(manualUnitCost) : 0,
         notes: text(item?.notes),
       };
-    })
-    .filter((item) => item.productName || item.productSku || item.productId || item.quantity > 0);
+    });
 }
 
 function allocateAdditionalCost(items = [], additionalCostTotal = 0) {

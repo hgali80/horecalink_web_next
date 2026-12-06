@@ -1,5 +1,6 @@
 import { createElement as h } from "react";
 import { Document, Font, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
+import { hasErpDocumentProduct } from "../_services/erpDocumentItems";
 
 const s = StyleSheet.create({
   page: { fontFamily: "InvoiceNoto", fontSize: 9, padding: 36, paddingBottom: 54, color: "#243447" },
@@ -77,7 +78,7 @@ export default function ErpSalesPdf({ record, seller = {}, fontUrl, language = "
   const official = record.docType !== "F";
   const buyer = record.cariSnapshot || {};
   const status = record.status === "confirmed" ? t.confirmed : record.status === "cancelled" ? t.cancelled : t.draft;
-  const items = Array.isArray(record.items) ? record.items : [];
+  const items = Array.isArray(record.items) ? record.items.filter(hasErpDocumentProduct) : [];
   const showRowVatMode = official && record.vatMode === "mixed";
   const vatPriceLabels = language === "kz"
     ? { included: "ҚҚС-пен", excluded: "ҚҚС-сыз" }

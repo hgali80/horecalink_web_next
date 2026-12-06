@@ -44,7 +44,7 @@ function load(name) {
   const names = [...source.matchAll(/export (?:async )?(?:function|const) (\w+)/g)].map(match => match[1]);
   vm.runInContext(`(() => { ${source.replace(/^import[\s\S]*?from\s+["'][^"']+["'];\s*/gm, "").replace(/^export /gm, "")} Object.assign(globalThis, { ${names.join(",")} }); })()`, context, { filename: name });
 }
-for (const name of ["erpCollections.js", "erpVat.js", "erpCashAccountRules.js", "erpDocumentsService.js", "erpFinanceService.js", "erpSalesStockCost.js", "erpDocumentMutationService.js", "erpCancellationStock.js", "erpDocumentCancellationService.js", "erpCariBalance.js"]) load(name);
+for (const name of ["erpCollections.js", "erpVat.js", "erpDocumentItems.js", "erpCashAccountRules.js", "erpDocumentsService.js", "erpFinanceService.js", "erpSalesStockCost.js", "erpDocumentMutationService.js", "erpCancellationStock.js", "erpDocumentCancellationService.js", "erpCariBalance.js"]) load(name);
 context.listErpProductOptions = async () => [{ id: "p1", name: "Product", sku: "P1" }];
 context.listErpCaris = async () => [];
 context.getErpSettings = async () => ({ salesPlatforms: [] });
