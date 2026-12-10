@@ -5,6 +5,7 @@ import Image from "next/image";
 import { ChevronDown, Info, LogOut, Mail, Menu, Phone, Settings, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import useNewQuoteCount from "../hooks/useNewQuoteCount";
 import UserMenu from "./UserMenu";
 import { useAuth } from "../context/AuthContext";
 import ProductionMenu from "./production/ProductionMenu";
@@ -26,6 +27,7 @@ export default function Header() {
   const { user, logout } = useAuth();
   const router = useRouter();
   const canOpenSalesStock = STAFF_ROLES.has(user?.role);
+  const newQuoteCount = useNewQuoteCount(canOpenSalesStock ? user.uid : null);
   const [langOpen, setLangOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -98,11 +100,16 @@ export default function Header() {
           {canOpenSalesStock ? (
             <Link
               href="/satissitok/admin"
-              aria-label={t("header.menu.salesStock")}
+              aria-label={newQuoteCount ? t("header.menu.salesStock") + " (" + newQuoteCount + ")" : t("header.menu.salesStock")}
               title={t("header.menu.salesStock")}
               className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-white hover:text-[#1d3246] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d3246]"
             >
-              <Settings size={18} aria-hidden="true" />
+              <span className="relative">
+                <Settings size={18} aria-hidden="true" />
+                {newQuoteCount > 0 && (
+                  <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-red-600 ring-2 ring-white" />
+                )}
+              </span>
             </Link>
           ) : null}
           {user ? (
