@@ -13,10 +13,13 @@ import {
   ClipboardList,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import useNewQuoteCount from "../../hooks/useNewQuoteCount";
 import VisitorAnalyticsCard from "../../components/VisitorAnalyticsCard";
 
 export default function SalesStockDashboard() {
   const { user, loading } = useAuth();
+
+  const newQuoteCount = useNewQuoteCount(user?.uid);
 
   if (loading) {
     return (
@@ -36,7 +39,7 @@ export default function SalesStockDashboard() {
 
         {user ? (
           <div className="text-sm text-slate-600">
-            Aktif kullanici: <span className="font-semibold">{user.fullName || user.email || "Yetkili Kullanici"}</span> · Rol: <span className="font-semibold">{user.role || "tanimsiz"}</span>
+            Aktif kullanici: <span className="font-semibold">{user.fullName || user.email || "Yetkili Kullanici"}</span> � Rol: <span className="font-semibold">{user.role || "tanimsiz"}</span>
           </div>
         ) : null}
       </div>
@@ -46,19 +49,19 @@ export default function SalesStockDashboard() {
 
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-6">
           <VisitorAnalyticsCard />
-          {canUseImport && <DashboardCard title="Yayın Merkezi" desc="Web, WhatsApp, Instagram ve Facebook yayınlarını planla" href="/admin/social" color="purple" icon={<Images />} />}
-          <DashboardCard title="Müşteri Takibi" desc="Bugünkü, geciken ve planlı müşteri takiplerini yönet" href="/satissitok/admin/crm" color="blue" icon={<ClipboardList />} />
-          <DashboardCard title="Bayram ve Özel Günler" desc="Bayram kutlamalarını önizle, aktif veya pasif et" href="/satissitok/admin/celebrations" color="blue" icon={<Images />} />
+          {canUseImport && <DashboardCard title="Yay�n Merkezi" desc="Web, WhatsApp, Instagram ve Facebook yay�nlar�n� planla" href="/admin/social" color="purple" icon={<Images />} />}
+          <DashboardCard title="M��teri Takibi" desc="Bug�nk�, geciken ve planl� m��teri takiplerini y�net" href="/satissitok/admin/crm" color="blue" icon={<ClipboardList />} />
+          <DashboardCard title="Bayram ve �zel G�nler" desc="Bayram kutlamalar�n� �nizle, aktif veya pasif et" href="/satissitok/admin/celebrations" color="blue" icon={<Images />} />
           <DashboardCard
-            title="Ana Kategori Görselleri"
-            desc="Kategori kartlarının görsellerini yükle, değiştir ve kaldır"
+            title="Ana Kategori G�rselleri"
+            desc="Kategori kartlar�n�n g�rsellerini y�kle, de�i�tir ve kald�r"
             href="/satissitok/admin/category-images"
             color="green"
             icon={<Images />}
           />
           <DashboardCard
-            title="Ana Sayfa Görsel Şeridi"
-            desc="Görselleri, sıralamayı ve otomatik geçiş süresini düzenle"
+            title="Ana Sayfa G�rsel �eridi"
+            desc="G�rselleri, s�ralamay� ve otomatik ge�i� s�resini d�zenle"
             href="/satissitok/admin/home-banner"
             color="blue"
             icon={<Images />}
@@ -76,6 +79,7 @@ export default function SalesStockDashboard() {
             title="Teklifler"
             desc="Gelen teklif taleplerini goruntule ve yonet"
             href="/satissitok/admin/quotes"
+            badgeCount={newQuoteCount}
             color="orange"
             icon={<FileText />}
           />
@@ -113,8 +117,8 @@ export default function SalesStockDashboard() {
           />
 
           <DashboardCard
-            title="WhatsApp Mesajları"
-            desc="WhatsApp üzerinden gelen müşteri mesajlarını oku"
+            title="WhatsApp Mesajlar�"
+            desc="WhatsApp �zerinden gelen m��teri mesajlar�n� oku"
             href="/admin/whatsapp"
             color="green"
             icon={<Mail />}
@@ -161,7 +165,7 @@ export default function SalesStockDashboard() {
   );
 }
 
-function DashboardCard({ title, desc, href, icon, color }) {
+function DashboardCard({ title, desc, href, icon, color, badgeCount = 0 }) {
   const colors = {
     green: "border-green-300 hover:border-green-500 text-green-700",
     blue: "border-blue-300 hover:border-blue-500 text-blue-700",
@@ -177,7 +181,14 @@ function DashboardCard({ title, desc, href, icon, color }) {
       className={`flex transform flex-col gap-2 rounded-xl border bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${colors[color]}`}
     >
       <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gray-50">{icon}</div>
-      <div className="text-lg font-semibold">{title}</div>
+      <div className="flex flex-wrap items-center gap-2 text-lg font-semibold">
+        {title}
+        {badgeCount > 0 && (
+          <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs text-white">
+            {badgeCount} yeni
+          </span>
+        )}
+      </div>
       <div className="text-sm text-gray-600">{desc}</div>
     </Link>
   );
