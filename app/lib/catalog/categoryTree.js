@@ -1,12 +1,24 @@
 // app/lib/catalog/categoryTree.js
 
-import { institutionalCategories } from "./institutionalCatalog.js";
+import { institutionalCategories, plasticPackagingCategory } from "./institutionalCatalog.js";
 import { categoryMap } from "../../data/categoryMap";
 import {
   getGroupLabel,
   getMainCategoryLabel,
   getSubcategoryLabel,
 } from "./catalogLabels";
+
+const institutionalCategoryOrder = [
+  "paper-products",
+  "personal-care-hygiene",
+  "personal-protective-equipment",
+  "cleaning-chemicals",
+  "cleaning-equipment",
+  "disposable-products",
+  "dispensers",
+  plasticPackagingCategory,
+  "packaging-products",
+];
 
 function sortByLabel(a, b) {
   return String(a.label || "").localeCompare(String(b.label || ""), "tr");
@@ -42,8 +54,9 @@ export function buildCatalogTree({ t, lang }) {
   });
 
   const institutional = groups.institutional;
+  const institutionalKeys = new Set([...institutionalCategoryOrder, ...Object.keys(institutionalCategories)]);
   institutional.categories = Object.fromEntries(
-    Object.keys(institutionalCategories).map((key) => [
+    Array.from(institutionalKeys, (key) => [
       key,
       {
         key,
@@ -56,12 +69,14 @@ export function buildCatalogTree({ t, lang }) {
   return Object.values(groups)
     .map((group) => ({
       ...group,
-      categories: Object.values(group.categories)
-        .map((category) => ({
-          ...category,
-          subcategories: [...category.subcategories].sort(sortByLabel),
-        }))
-        .sort(sortByLabel),
+      categories: group.key === "institutional"
+        ? Object.values(group.categories)
+        : Object.values(group.categories)
+            .map((category) => ({
+              ...category,
+              subcategories: [...category.subcategories].sort(sortByLabel),
+            }))
+            .sort(sortByLabel),
     }))
     .sort(sortByLabel);
 }
