@@ -1,12 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getPublicCategoryImages } from '@/app/lib/server/siteContentCache';
 
-export const dynamic = 'force-static';
-export const revalidate = 3600;
+export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    return NextResponse.json(await getPublicCategoryImages());
+    return NextResponse.json(await getPublicCategoryImages(), { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('Category images read failed', error);
     return NextResponse.json(
