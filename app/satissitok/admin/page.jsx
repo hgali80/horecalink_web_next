@@ -76,7 +76,7 @@ export default function SalesStockDashboard() {
           />
 
           <DashboardCard
-            title="Teklifler"
+            title="Teklifler - Webden Gelen"
             desc="Gelen teklif taleplerini görüntüle ve yönet"
             href="/satissitok/admin/quotes"
             badgeCount={newQuoteCount}
