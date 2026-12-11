@@ -136,6 +136,7 @@ const getCachedPublishedProductsForSitemap = unstable_cache(async () => {
       return {
         id: doc.id,
         slug: cleanText(data.slug) || doc.id,
+        sku: cleanText(data.sku),
         groupKey: cleanText(data.groupKey || data.group),
         categoryKey: cleanText(data.categoryKey || data.main_category || data.category),
         subcategoryKey: cleanText(

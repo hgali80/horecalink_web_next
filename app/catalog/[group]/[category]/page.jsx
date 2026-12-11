@@ -1,4 +1,7 @@
 //app/catalog/[group]/[category]/page.jsx
+import { permanentRedirect } from "next/navigation";
+import { canonicalCatalogKey } from "../../../lib/catalog/catalogKeys";
+import { getInstitutionalCategory } from "../../../lib/catalog/institutionalCatalog";
 import CatalogListingClient from "../../../components/CatalogListingClient";
 import { getCatalogCategoryStaticParams } from "../../../lib/catalog/catalogStaticParams";
 import { getServerCatalogProducts } from "../../../lib/server/catalogProducts";
@@ -18,6 +21,18 @@ export async function generateMetadata({ params }) {
 
 export default async function CatalogCategoryPage({ params, searchParams }) {
   const [{ group, category }, initialSearchParams] = await Promise.all([params, searchParams]);
+
+  if (canonicalCatalogKey("group", group) === "institutional") {
+    const target = getInstitutionalCategory(category);
+    if (group !== "institutional" || category !== target) {
+      const query = new URLSearchParams();
+      for (const [key, value] of Object.entries(initialSearchParams || {})) {
+        for (const entry of [value].flat()) if (entry != null) query.append(key, entry);
+      }
+      const href = target ? `/catalog/institutional/${target}` : "/catalog/institutional";
+      permanentRedirect(query.size ? `${href}?${query}` : href);
+    }
+  }
   const initialProducts = await getServerCatalogProducts({
     groupKey: group,
     categoryKey: category,

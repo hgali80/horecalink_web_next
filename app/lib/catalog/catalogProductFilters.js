@@ -15,6 +15,7 @@ export function getCatalogProductFilters({ groupKey, categoryKey, subcategoryKey
   const groupFilter = ["groupKey", "==", group];
   const primary = [groupFilter];
   const teaSkus = [...COPPER_TEA_SKUS, ...COPPER_TEA_SKUS.map(Number)];
+  if (group === "institutional") return [primary];
   if (category) primary.push(["categoryKey", "==", category]);
   if (subcategory === COPPER_SERVING && group === "equipment") {
     primary.push(["subcategoryKey", "in", [COPPER_SERVING, ...LEGACY_COPPER_SERVING]]);

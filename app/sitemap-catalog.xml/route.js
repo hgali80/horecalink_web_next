@@ -6,6 +6,8 @@ import {
   getTodayDate,
 } from "../lib/server/sitemapUtils";
 import { normalizeCatalogPath } from "../lib/catalog/catalogKeys";
+import { getInstitutionalProductCategory } from "../lib/catalog/institutionalCatalog.js";
+
 export const revalidate = 3600;
 export const dynamic = "force-static";
 
@@ -17,13 +19,16 @@ export async function GET() {
   const seen = new Map();
 
   for (const product of products) {
-    const { group, category, subcategory } = normalizeCatalogPath({
+    const { group, category: rawCategory, subcategory: rawSubcategory } = normalizeCatalogPath({
       group: product.groupKey,
       category: product.categoryKey,
       subcategory: product.subcategoryKey,
     });
 
     if (!group) continue;
+    const institutional = group === "institutional";
+    const category = institutional ? getInstitutionalProductCategory(product) : rawCategory;
+    const subcategory = institutional ? "" : rawSubcategory;
 
     const groupPath = `/catalog/${group}`;
     if (!seen.has(groupPath)) {

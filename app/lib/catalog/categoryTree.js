@@ -1,5 +1,6 @@
 // app/lib/catalog/categoryTree.js
 
+import { institutionalCategories } from "./institutionalCatalog.js";
 import { categoryMap } from "../../data/categoryMap";
 import {
   getGroupLabel,
@@ -39,6 +40,18 @@ export function buildCatalogTree({ t, lang }) {
       label: getSubcategoryLabel({ t, lang, subcategoryKey, fallback: item.subLabel }),
     });
   });
+
+  const institutional = groups.institutional;
+  institutional.categories = Object.fromEntries(
+    Object.keys(institutionalCategories).map((key) => [
+      key,
+      {
+        key,
+        label: getMainCategoryLabel({ t, lang, categoryKey: key }),
+        subcategories: [],
+      },
+    ])
+  );
 
   return Object.values(groups)
     .map((group) => ({

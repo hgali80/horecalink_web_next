@@ -8,6 +8,12 @@ export const categoryTranslationOverrides = {
     },
   },
   main: {
+    "garbage-bags": {
+      tr: "Çöp Torbaları",
+      ru: "Мешки для мусора",
+      kz: "Қоқыс қаптары",
+      en: "Garbage Bags",
+    },
     "bakir-urunler-ve-sunum-ekipmanlari": {
       tr: "Bakır Ürünler",
       ru: "Медные изделия",

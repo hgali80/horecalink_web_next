@@ -1,3 +1,5 @@
+import { filterInstitutionalCatalogProducts } from "../catalog/institutionalCatalog.js";
+import { canonicalCatalogKey } from "../catalog/catalogKeys.js";
 import "server-only";
 
 import { unstable_cache } from "next/cache";
@@ -27,10 +29,13 @@ const getCachedCatalogProducts = unstable_cache(
   { revalidate: 300, tags: [PUBLIC_PRODUCTS_CACHE_TAG] }
 );
 
-export function getServerCatalogProducts({
+export async function getServerCatalogProducts({
   groupKey,
   categoryKey = null,
   subcategoryKey = null,
 }) {
-  return getCachedCatalogProducts(getCatalogProductFilters({ groupKey, categoryKey, subcategoryKey }));
+  const products = await getCachedCatalogProducts(getCatalogProductFilters({ groupKey, categoryKey, subcategoryKey }));
+  return canonicalCatalogKey("group", groupKey) === "institutional"
+    ? filterInstitutionalCatalogProducts(products, canonicalCatalogKey("main", categoryKey))
+    : products;
 }

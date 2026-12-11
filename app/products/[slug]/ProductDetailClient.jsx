@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { getInstitutionalProductCategory } from "../../lib/catalog/institutionalCatalog";
 import { useState } from "react";
 import {
   BadgeCheck,
@@ -225,10 +226,13 @@ export default function ProductDetailClient({ product, relatedProducts, familyVa
   const categoryKey = cleanText(product?.categoryKey);
   const subcategoryKey = cleanText(product?.subcategoryKey);
 
+  const institutionalCategory = groupKey === "institutional" ? getInstitutionalProductCategory(product) : "";
   const categoryHref =
-    groupKey && categoryKey && subcategoryKey
-      ? `/catalog/${groupKey}/${categoryKey}/${subcategoryKey}`
-      : "/catalog";
+    institutionalCategory
+      ? `/catalog/institutional/${institutionalCategory}`
+      : groupKey && categoryKey && subcategoryKey
+        ? `/catalog/${groupKey}/${categoryKey}/${subcategoryKey}`
+        : "/catalog";
 
   const code = getProductCode(product);
 

@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getCatalogProductFilters } from '../app/lib/catalog/catalogProductFilters.js';
 import fs from 'node:fs';
+import { institutionalCategorySkus } from '../app/data/institutionalCategorySkus.js';
+import { filterInstitutionalCatalogProducts, getInstitutionalCategory } from '../app/lib/catalog/institutionalCatalog.js';
+import { getCatalogCategoryStaticParams, getCatalogSubcategoryStaticParams } from '../app/lib/catalog/catalogStaticParams.js';
 import vm from 'node:vm';
 import { categoryMap } from '../app/data/categoryMap.js';
 import { categoryData } from '../app/data/categoryData.js';
@@ -63,7 +66,7 @@ test('Firestore catalog queries use canonical keys and retain publication guards
   let constraints;
   const source = fs.readFileSync('app/lib/firestore/products.js', 'utf8')
     .replace(/import\s+[\s\S]*?from\s+"[^"]+";\s*/g, '').replace(/export\s+/g, '');
-  const context = vm.createContext({ getCatalogProductFilters, db: {}, collection: () => 'products',
+  const context = vm.createContext({ getCatalogProductFilters, canonicalCatalogKey, filterInstitutionalCatalogProducts, db: {}, collection: () => 'products',
     where: (field, op, value) => ({ field, op, value }),
     query: (_, ...filters) => { constraints = filters; return filters; },
     getDocs: async () => ({ docs: [] }),
@@ -122,4 +125,18 @@ test('catalog filters include the five boilers before and after migration withou
   assert.deepEqual(listed(tea, 'tea-machines'), ['101811', '101812', 'steel']);
   assert.deepEqual(listed(copper, 'copper-serving-products'), ['101983']);
   assert.deepEqual(listed(copper), ['101811', '101812', '101983', 'other-copper']);
+});
+
+test('institutional catalog uses the workbook assignments with flat routes', () => {
+  const rows = Object.values(institutionalCategorySkus).flat();
+  assert.equal(new Set(rows).size, 275);
+  assert.equal(getCatalogCategoryStaticParams().filter(({ group }) => group === 'institutional').length, 9);
+  assert.ok(getCatalogSubcategoryStaticParams().every(({ group }) => group !== 'institutional'));
+  const [sku] = institutionalCategorySkus['garbage-bags'];
+  const product = { sku, categoryKey: 'packaging-products' };
+  assert.deepEqual(filterInstitutionalCatalogProducts([product], 'garbage-bags'), [product]);
+  assert.deepEqual(filterInstitutionalCatalogProducts([product], 'packaging-products'), []);
+  assert.equal(getInstitutionalCategory('packaging-products', 'cop-torbasi-ve-posetler'), 'garbage-bags');
+  assert.deepEqual(getCatalogProductFilters({ groupKey: 'institutional', categoryKey: 'garbage-bags' }),
+    [[['groupKey', '==', 'institutional']]]);
 });

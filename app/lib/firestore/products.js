@@ -1,3 +1,5 @@
+import { filterInstitutionalCatalogProducts } from "../catalog/institutionalCatalog.js";
+import { canonicalCatalogKey } from "../catalog/catalogKeys.js";
 // app/lib/firestore/products.js
 import {
   collection,
@@ -208,8 +210,11 @@ export async function getCatalogProducts({
       where("webPublished", "==", true),
       ...constraints.map((constraint) => where(...constraint))
     ))));
-  return snapshots.flatMap((snapshot) => snapshot.docs)
+  const products = snapshots.flatMap((snapshot) => snapshot.docs)
     .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0).map(normalizeProduct).sort(sortProducts);
+  return canonicalCatalogKey("group", groupKey) === "institutional"
+    ? filterInstitutionalCatalogProducts(products, canonicalCatalogKey("main", categoryKey))
+    : products;
 }
 
 export async function getProductBySlug(slug) {

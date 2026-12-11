@@ -1,6 +1,8 @@
 // app/categories/page.jsx
 "use client";
 
+import { getInstitutionalProductCategory, institutionalCategories } from "../lib/catalog/institutionalCatalog";
+
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -76,7 +78,7 @@ function CategoriesContent() {
   }, [db]);
 
   const mainCategories = useMemo(
-    () => categoryData[selectedGroup]?.mainCategories || {},
+    () => selectedGroup === "institutional" ? institutionalCategories : categoryData[selectedGroup]?.mainCategories || {},
     [selectedGroup]
   );
   const mainCategoryKeys = useMemo(() => Object.keys(mainCategories), [mainCategories]);
@@ -96,6 +98,12 @@ function CategoriesContent() {
     return groupProductFamilies(allProducts
       .filter((p) => {
         const { groupKey, categoryKey, subcategoryKey } = resolveProductCategoryKeys(p);
+        if (selectedGroup === "institutional") {
+          const category = getInstitutionalProductCategory(p);
+          return groupKey === selectedGroup && Boolean(category) &&
+            (!selectedMainCategories.length || selectedMainCategories.includes(category)) &&
+            (p.name || p.name_tr || "").toLowerCase().includes(searchQuery.trim().toLowerCase());
+        }
         const slug = subcategoryKey;
         if (!slug) return false;
 
@@ -198,7 +206,7 @@ function CategoriesContent() {
                       className="category-checkbox"
                     />
                     <span className="category-name">{getMainCategoryLabel({ t, lang, categoryKey: mainKey, fallback: mainKey })}</span>
-                    <span className="category-count">{subItems.length}</span>
+                    {subItems.length > 0 && <span className="category-count">{subItems.length}</span>}
                   </label>
                   {subItems.length > 0 && (
                     <button
