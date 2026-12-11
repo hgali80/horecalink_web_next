@@ -157,7 +157,7 @@ export default function CatalogLandingPage() {
                   >
                     <MainCategoryImage src={images[categoryImageKey(key, category.key)]?.src} group={key} />
                     <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 px-3 pb-3 text-white sm:px-4 sm:pb-4">
-                      <h3 className="text-sm font-semibold leading-snug sm:text-base">{category.label}</h3>
+                      <h3 className="text-base font-semibold leading-snug sm:text-lg">{category.label}</h3>
                       <ArrowRight aria-hidden="true" size={16} className="mb-0.5 shrink-0 transition-transform motion-safe:group-hover:translate-x-0.5" />
                     </div>
                   </Link>
