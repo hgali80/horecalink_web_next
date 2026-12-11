@@ -16,6 +16,9 @@ import {
 import ProductCard from "./ProductCard";
 import { groupProductFamilies } from "../lib/catalog/productFamilies";
 import ProductionCatalogBanner from './production/ProductionCatalogBanner';
+import PackagingFamilyFilters from "./production/PackagingFamilyFilters";
+import { packagingFamilies } from "../lib/production";
+import { getPlasticPackagingFamily, plasticPackagingCategory } from "../lib/catalog/institutionalCatalog";
 import { buildCatalogTree } from "../lib/catalog/categoryTree";
 import { getCatalogLabels } from "../lib/catalog/categoryLabels";
 import { getCatalogSeoContent } from "../lib/catalog/catalogSeoContent";
@@ -155,6 +158,8 @@ export default function CatalogListingClient({
   const searchValue = searchParams.get("q") || "";
   const sortValue = searchParams.get("sort") || "sort_order";
   const brandValue = searchParams.get("brand") || "";
+  const packagingCatalog = normalizedGroup === "institutional" && category === plasticPackagingCategory;
+  const family = packagingCatalog ? packagingFamilies.find(({ slug }) => slug === searchParams.get("family")) : undefined;
   const pageValue = Number(searchParams.get("page") || 1);
 
   useEffect(() => {
@@ -197,13 +202,14 @@ export default function CatalogListingClient({
     const normalizedQuery = normalizeText(searchValue);
 
     const next = products.filter((product) => {
+      if (family && getPlasticPackagingFamily(product) !== family.slug) return false;
       if (brandValue && getBrandLabel(product) !== brandValue) return false;
       if (normalizedQuery && !getSearchBlob(product).includes(normalizedQuery)) return false;
       return true;
     });
 
     return groupProductFamilies(sortFilteredProducts(next, sortValue));
-  }, [brandValue, products, searchValue, sortValue]);
+  }, [brandValue, family, products, searchValue, sortValue]);
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
   const currentPage = Math.min(Math.max(1, pageValue), totalPages);
@@ -431,7 +437,11 @@ export default function CatalogListingClient({
         </div>
 
         <div className="mb-8 rounded-[32px] bg-white p-6 shadow-[0_20px_60px_rgba(29,50,70,0.06)] md:p-8">
-          <ProductionCatalogBanner group={normalizedGroup} category={category} subcategory={subcategory} />
+          <ProductionCatalogBanner group={normalizedGroup} category={category} />
+            {packagingCatalog && <PackagingFamilyFilters
+              family={family}
+              onSelect={(slug) => updateParams({ family: slug, brand: null })}
+            />}
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <div className="text-[12px] font-extrabold uppercase tracking-[0.18em] text-slate-400">

@@ -1,7 +1,7 @@
 //app/catalog/[group]/[category]/page.jsx
 import { permanentRedirect } from "next/navigation";
 import { canonicalCatalogKey } from "../../../lib/catalog/catalogKeys";
-import { getInstitutionalCategory } from "../../../lib/catalog/institutionalCatalog";
+import { getInstitutionalCategory, plasticPackagingCategory, plasticPackagingHref } from "../../../lib/catalog/institutionalCatalog";
 import CatalogListingClient from "../../../components/CatalogListingClient";
 import { getCatalogCategoryStaticParams } from "../../../lib/catalog/catalogStaticParams";
 import { getServerCatalogProducts } from "../../../lib/server/catalogProducts";
@@ -29,6 +29,7 @@ export default async function CatalogCategoryPage({ params, searchParams }) {
       for (const [key, value] of Object.entries(initialSearchParams || {})) {
         for (const entry of [value].flat()) if (entry != null) query.append(key, entry);
       }
+      if (target === plasticPackagingCategory) permanentRedirect(plasticPackagingHref(category === "garbage-bags" ? "garbage-bags" : "", query));
       const href = target ? `/catalog/institutional/${target}` : "/catalog/institutional";
       permanentRedirect(query.size ? `${href}?${query}` : href);
     }

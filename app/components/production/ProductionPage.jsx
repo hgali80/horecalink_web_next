@@ -6,6 +6,7 @@ import { ArrowRight, ArrowUpRight, Check, ChevronRight, Factory } from 'lucide-r
 import { useLang } from '../../context/LanguageContext';
 import { getProductionCopy, localized, packagingFamilies, packagingSpecifications } from '../../lib/production';
 import StainlessCategoryCards from './StainlessCategoryCards';
+import { plasticPackagingHref } from "../../lib/catalog/institutionalCatalog";
 import ProductionRequestForm from './ProductionRequestForm';
 
 const button = 'inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-4';
@@ -20,7 +21,7 @@ export default function ProductionPage({ group, familySlug }) {
   const cover = packaging ? `/images/production/${family?.image || 'packing'}.webp` : '/images/operations/stainless.jpg';
   const familySpecs = family?.specs || packagingSpecifications[familySlug];
   const options = familySpecs ? localized(familySpecs, lang) : packaging ? c.packOptions : c.steelOptions;
-  const catalog = family?.catalog || (packaging ? '/catalog/institutional/packaging-products' : '/catalog/stainless-steel');
+  const catalog = packaging ? plasticPackagingHref(family?.slug) : '/catalog/stainless-steel';
   return <main className="min-h-screen bg-[#f7f8fa] pb-24 text-[#1d3246] md:pb-12">
     <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
       <nav aria-label={t('breadcrumb.home')} className="flex flex-wrap items-center gap-2 text-xs leading-5 text-slate-500"><Link href="/" className="hover:underline">{t('breadcrumb.home')}</Link><ChevronRight size={13}/><Link href="/production" className="hover:underline">{c.nav}</Link>{family && <><ChevronRight size={13}/><Link href="/production/packaging" className="hover:underline">{c.packaging}</Link></>}<ChevronRight size={13}/><span aria-current="page">{title}</span></nav>
@@ -31,9 +32,9 @@ export default function ProductionPage({ group, familySlug }) {
 
       {!family && !packaging && <StainlessCategoryCards title={c.groups} />}
       {!family && packaging && <section id="families" className="scroll-mt-40 py-10"><h2 className="mb-7 text-3xl font-bold tracking-tight">{c.groups}</h2><div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {packagingFamilies.map((item) => <Link key={item.slug} href={`/production/packaging/${item.slug}`} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:-translate-y-1 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#286452]">
+        {packagingFamilies.map((item) => <Link key={item.slug} href={plasticPackagingHref(item.slug)} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:-translate-y-1 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#286452]">
           {<div className="relative h-56 overflow-hidden"><Image src={`/images/production/${item.image}.webp`} alt={localized(item.name, lang)} fill sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw" className="object-cover transition duration-500 group-hover:scale-105"/></div>}
-          <div className="p-6"><h3 className="text-xl font-bold leading-snug">{localized(item.name, lang)}</h3>{item.description && <p className="mt-3 text-sm leading-6 text-slate-500">{localized(item.description, lang)}</p>}<span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#286452]">{packaging ? c.discover : c.catalog}<ArrowUpRight size={17}/></span></div>
+          <div className="p-6"><h3 className="text-xl font-bold leading-snug">{localized(item.name, lang)}</h3>{item.description && <p className="mt-3 text-sm leading-6 text-slate-500">{localized(item.description, lang)}</p>}<span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#286452]">{c.catalog}<ArrowUpRight size={17}/></span></div>
         </Link>)}
       </div></section>}
 

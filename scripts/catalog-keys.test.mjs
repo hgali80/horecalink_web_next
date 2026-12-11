@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { getCatalogProductFilters } from '../app/lib/catalog/catalogProductFilters.js';
 import fs from 'node:fs';
 import { institutionalCategorySkus } from '../app/data/institutionalCategorySkus.js';
-import { filterInstitutionalCatalogProducts, getInstitutionalCategory } from '../app/lib/catalog/institutionalCatalog.js';
+import { filterInstitutionalCatalogProducts, getInstitutionalCategory, getPlasticPackagingFamily, plasticPackagingCategory, plasticPackagingHref } from '../app/lib/catalog/institutionalCatalog.js';
 import { getCatalogCategoryStaticParams, getCatalogSubcategoryStaticParams } from '../app/lib/catalog/catalogStaticParams.js';
 import vm from 'node:vm';
 import { categoryMap } from '../app/data/categoryMap.js';
@@ -134,9 +134,12 @@ test('institutional catalog uses the workbook assignments with flat routes', () 
   assert.ok(getCatalogSubcategoryStaticParams().every(({ group }) => group !== 'institutional'));
   const [sku] = institutionalCategorySkus['garbage-bags'];
   const product = { sku, categoryKey: 'packaging-products' };
-  assert.deepEqual(filterInstitutionalCatalogProducts([product], 'garbage-bags'), [product]);
+  assert.deepEqual(filterInstitutionalCatalogProducts([product], plasticPackagingCategory), [product]);
   assert.deepEqual(filterInstitutionalCatalogProducts([product], 'packaging-products'), []);
-  assert.equal(getInstitutionalCategory('packaging-products', 'cop-torbasi-ve-posetler'), 'garbage-bags');
-  assert.deepEqual(getCatalogProductFilters({ groupKey: 'institutional', categoryKey: 'garbage-bags' }),
+  assert.equal(getInstitutionalCategory('packaging-products', 'cop-torbasi-ve-posetler'), plasticPackagingCategory);
+  assert.equal(getPlasticPackagingFamily(product), 'garbage-bags');
+  assert.equal(getPlasticPackagingFamily({ categoryKey: 'packaging-products', subcategoryKey: 'stretch-film' }), '');
+  assert.equal(plasticPackagingHref('shrink-film'), '/catalog/institutional/plastic-packaging-and-garbage-bags?family=shrink-film');
+  assert.deepEqual(getCatalogProductFilters({ groupKey: 'institutional', categoryKey: plasticPackagingCategory }),
     [[['groupKey', '==', 'institutional']]]);
 });

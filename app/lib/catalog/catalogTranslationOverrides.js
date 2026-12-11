@@ -8,11 +8,11 @@ export const categoryTranslationOverrides = {
     },
   },
   main: {
-    "garbage-bags": {
-      tr: "Çöp Torbaları",
-      ru: "Мешки для мусора",
-      kz: "Қоқыс қаптары",
-      en: "Garbage Bags",
+    "plastic-packaging-and-garbage-bags": {
+      tr: "Plastik Ambalaj ve Çöp Torbaları",
+      ru: "Пластиковая упаковка и мешки для мусора",
+      kz: "Пластик қаптама және қоқыс қаптары",
+      en: "Plastic Packaging and Garbage Bags",
     },
     "bakir-urunler-ve-sunum-ekipmanlari": {
       tr: "Bakır Ürünler",
