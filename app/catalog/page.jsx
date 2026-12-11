@@ -156,7 +156,7 @@ export default function CatalogLandingPage() {
                     className="group relative block overflow-hidden rounded-xl shadow-sm transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
                   >
                     <MainCategoryImage src={images[categoryImageKey(key, category.key)]?.src} group={key} />
-                    <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/95 via-black/80 to-transparent px-3 pb-3 pt-8 text-white sm:px-4 sm:pb-4">
+                    <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 px-3 pb-3 text-white sm:px-4 sm:pb-4">
                       <h3 className="text-sm font-semibold leading-snug sm:text-base">{category.label}</h3>
                       <ArrowRight aria-hidden="true" size={16} className="mb-0.5 shrink-0 transition-transform motion-safe:group-hover:translate-x-0.5" />
                     </div>
