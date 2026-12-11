@@ -24,7 +24,7 @@ export default function SalesStockDashboard() {
   if (loading) {
     return (
       <div className="flex min-h-[70vh] items-center justify-center px-4">
-        <div className="text-sm text-slate-500">Yukleniyor...</div>
+        <div className="text-sm text-slate-500">Yükleniyor...</div>
       </div>
     );
   }
@@ -35,41 +35,41 @@ export default function SalesStockDashboard() {
   return (
     <div className="mx-auto max-w-7xl space-y-8 p-6">
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold text-gray-900">Yonetim Paneli</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Yönetim Paneli</h1>
 
         {user ? (
           <div className="text-sm text-slate-600">
-            Aktif kullanici: <span className="font-semibold">{user.fullName || user.email || "Yetkili Kullanici"}</span> � Rol: <span className="font-semibold">{user.role || "tanimsiz"}</span>
+            Aktif kullanıcı: <span className="font-semibold">{user.fullName || user.email || "Yetkili Kullanıcı"}</span> · Rol: <span className="font-semibold">{user.role || "tanımsız"}</span>
           </div>
         ) : null}
       </div>
 
       <section>
-        <h2 className="mb-3 text-lg font-semibold text-gray-800">Yonetim</h2>
+        <h2 className="mb-3 text-lg font-semibold text-gray-800">Yönetim</h2>
 
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-6">
           <VisitorAnalyticsCard />
-          {canUseImport && <DashboardCard title="Yay�n Merkezi" desc="Web, WhatsApp, Instagram ve Facebook yay�nlar�n� planla" href="/admin/social" color="purple" icon={<Images />} />}
-          <DashboardCard title="M��teri Takibi" desc="Bug�nk�, geciken ve planl� m��teri takiplerini y�net" href="/satissitok/admin/crm" color="blue" icon={<ClipboardList />} />
-          <DashboardCard title="Bayram ve �zel G�nler" desc="Bayram kutlamalar�n� �nizle, aktif veya pasif et" href="/satissitok/admin/celebrations" color="blue" icon={<Images />} />
+          {canUseImport && <DashboardCard title="Yayın Merkezi" desc="Web, WhatsApp, Instagram ve Facebook yayınlarını planla" href="/admin/social" color="purple" icon={<Images />} />}
+          <DashboardCard title="Müşteri Takibi" desc="Bugünkü, geciken ve planlı müşteri takiplerini yönet" href="/satissitok/admin/crm" color="blue" icon={<ClipboardList />} />
+          <DashboardCard title="Bayram ve Özel Günler" desc="Bayram kutlamalarını önizle, aktif veya pasif et" href="/satissitok/admin/celebrations" color="blue" icon={<Images />} />
           <DashboardCard
-            title="Ana Kategori G�rselleri"
-            desc="Kategori kartlar�n�n g�rsellerini y�kle, de�i�tir ve kald�r"
+            title="Ana Kategori Görselleri"
+            desc="Kategori kartlarının görsellerini yükle, değiştir ve kaldır"
             href="/satissitok/admin/category-images"
             color="green"
             icon={<Images />}
           />
           <DashboardCard
-            title="Ana Sayfa G�rsel �eridi"
-            desc="G�rselleri, s�ralamay� ve otomatik ge�i� s�resini d�zenle"
+            title="Ana Sayfa Görsel Şeridi"
+            desc="Görselleri, sıralamayı ve otomatik geçiş süresini düzenle"
             href="/satissitok/admin/home-banner"
             color="blue"
             icon={<Images />}
           />
 
           <DashboardCard
-            title="ERP Modulu"
-            desc="Yeni satis, satinalma, stok, cari, finans ve rapor yapisina tek yerden gir"
+            title="ERP Modülü"
+            desc="Yeni satış, satın alma, stok, cari, finans ve rapor yapısına tek yerden gir"
             href="/satissitok/admin/erp"
             color="green"
             icon={<Boxes />}
@@ -77,7 +77,7 @@ export default function SalesStockDashboard() {
 
           <DashboardCard
             title="Teklifler"
-            desc="Gelen teklif taleplerini goruntule ve yonet"
+            desc="Gelen teklif taleplerini görüntüle ve yönet"
             href="/satissitok/admin/quotes"
             badgeCount={newQuoteCount}
             color="orange"
@@ -85,16 +85,16 @@ export default function SalesStockDashboard() {
           />
 
           <DashboardCard
-            title="Teklif Olustur"
-            desc="Admin tarafinda yeni ticari teklif hazirla"
+            title="Teklif Oluştur"
+            desc="Admin tarafında yeni ticari teklif hazırla"
             href="/satissitok/admin/commercial-offers"
             color="blue"
             icon={<FileText />}
           />
 
           <DashboardCard
-            title="Urun Fiyat Sunumlari"
-            desc="Fotografli ve sade urun fiyat listeleri hazirla"
+            title="Ürün Fiyat Sunumları"
+            desc="Fotoğraflı ve sade ürün fiyat listeleri hazırla"
             href="/satissitok/admin/product-presentations"
             color="purple"
             icon={<Images />}
@@ -102,7 +102,7 @@ export default function SalesStockDashboard() {
 
           <DashboardCard
             title="Spisok Tovar"
-            desc="Musteriye ozel miktarli ve toplamli urun listesi hazirla"
+            desc="Müşteriye özel miktarlı ve toplamlı ürün listesi hazırla"
             href="/satissitok/admin/product-lists"
             color="green"
             icon={<ClipboardList />}
@@ -110,31 +110,31 @@ export default function SalesStockDashboard() {
 
           <DashboardCard
             title="Mesajlar"
-            desc="Iletisim formundan gelen mesajlari oku"
+            desc="İletişim formundan gelen mesajları oku"
             href="/satissitok/admin/contact-messages"
             color="blue"
             icon={<Mail />}
           />
 
           <DashboardCard
-            title="WhatsApp Mesajlar�"
-            desc="WhatsApp �zerinden gelen m��teri mesajlar�n� oku"
+            title="WhatsApp Mesajları"
+            desc="WhatsApp üzerinden gelen müşteri mesajlarını oku"
             href="/admin/whatsapp"
             color="green"
             icon={<Mail />}
           />
 
           <DashboardCard
-            title="Urunler"
-            desc="Urun listesi, yeni urun olustur, duzenle"
+            title="Ürünler"
+            desc="Ürün listesi, yeni ürün oluştur, düzenle"
             href="/satissitok/admin/products"
             color="purple"
             icon={<Package />}
           />
 
           <DashboardCard
-            title="Kullanim Alanlari"
-            desc="Alan olustur, gorsel ekle, urunleri ata"
+            title="Kullanım Alanları"
+            desc="Alan oluştur, görsel ekle, ürünleri ata"
             href="/satissitok/admin/usage-areas"
             color="orange"
             icon={<LayoutTemplate />}
@@ -143,7 +143,7 @@ export default function SalesStockDashboard() {
           {canUseImport ? (
             <DashboardCard
               title="Excel Import"
-              desc="Excel dosyasindan products koleksiyonunu toplu senkronize et"
+              desc="Excel dosyasından products koleksiyonunu toplu senkronize et"
               href="/satissitok/admin/import"
               color="blue"
               icon={<FileSpreadsheet />}
@@ -152,8 +152,8 @@ export default function SalesStockDashboard() {
 
           {isSuperAdmin ? (
             <DashboardCard
-              title="Yetkili Yonetimi"
-              desc="Yeni yetkili ekle ve ic kullanicilari yonet"
+              title="Yetkili Yönetimi"
+              desc="Yeni yetkili ekle ve iç kullanıcıları yönet"
               href="/satissitok/admin/users"
               color="red"
               icon={<ShieldCheck />}
