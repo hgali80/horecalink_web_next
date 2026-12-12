@@ -1,4 +1,4 @@
-import { FieldPath, FieldValue } from "firebase-admin/firestore";
+import { FieldValue } from "firebase-admin/firestore";
 import { NextResponse } from "next/server";
 import { authorizeAdminRequest, getAdminServices } from "@/app/lib/server/firebaseAdmin";
 import { revalidatePublicProductPages } from "@/app/lib/server/productPageCache";
@@ -14,28 +14,14 @@ export const dynamic = "force-dynamic";
 const EDITOR_ROLES = new Set(["admin", "super_admin"]);
 
 async function getMaxProductCode(db, prefix) {
-  const field = FieldPath.documentId();
-  const products = db.collection("products");
-  const range = products.where(field, ">=", prefix + "00000")
-    .where(field, "<=", prefix + "99999").orderBy(field, "desc").select().limit(20);
-  const skuMax = async (min, max) => {
-    const snapshot = await products.where("sku", ">=", min).where("sku", "<=", max)
-      .orderBy("sku", "desc").select("sku").limit(20).get();
-    const sku = snapshot.docs.map(doc => String(doc.get("sku"))).find(value => /^\d{6}$/.test(value) && value.startsWith(prefix));
-    return Number(sku || 0);
-  };
-  let [page, stringSku, numericSku] = await Promise.all([
-    range.get(), skuMax(prefix + "00000", prefix + "99999"),
-    skuMax(Number(prefix + "00000"), Number(prefix + "99999")),
-  ]);
-  const highestSku = Math.max(stringSku, numericSku);
-  while (!page.empty) {
-    const code = page.docs.find((doc) => /^\d{6}$/.test(doc.id));
-    if (code) return Math.max(Number(code.id), highestSku);
-    if (page.size < 20) break;
-    page = await range.startAfter(page.docs.at(-1)).get();
+  const snapshot = await db.collection("products").select("sku").get();
+  let highest = 0;
+  for (const doc of snapshot.docs) {
+    for (const code of [doc.id, String(doc.get("sku") ?? "").trim()]) {
+      if (/^\d{6}$/.test(code) && code.startsWith(prefix)) highest = Math.max(highest, Number(code));
+    }
   }
-  return highestSku;
+  return highest;
 }
 
 function codeCounter(db, prefix) {

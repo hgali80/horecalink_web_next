@@ -5,7 +5,7 @@ import Link from "next/link";
 import { auth } from "@/firebase";
 
 const labels = {
-  name: "Rusça ürün adı", shortDescription: "Kısa açıklama", description: "Ürün açıklaması",
+  name: "Rusça ürün adı", shortDescription: "Kısa açıklama", description: "Ürün açıklaması", specs: "Teknik özellikler (Rusça)",
   highlightLines: "Öne çıkan bilgiler", seoTitle: "SEO başlığı", metaDescription: "SEO açıklaması",
   searchText: "Arama metni", tags: "Etiketler", slug: "Ürün adresi", capacity: "Kapasite", dimensions: "Ölçüler",
   material: "Malzeme", fuelType: "Enerji türü", power: "Güç", voltage: "Voltaj",
@@ -43,7 +43,13 @@ export default function ProductAiAssistant({ form, setField, applyDraft, selectF
     setResult(null);
     setResearchName(form.name_tr);
     try {
-      setResult(await requestProductResearch(form, { url, referencesOnly, field }));
+      const response = await requestProductResearch(form, { url, referencesOnly, field });
+      setResult(response);
+      if (!referencesOnly && !field && response.draft) {
+        const { groupKey, categoryKey, subcategoryKey, itemTypeKey } = response.draft;
+        const category = categoryKey ? { groupKey, categoryKey, subcategoryKey, itemTypeKey } : null;
+        applyDraft(Object.fromEntries(Object.entries(response.draft).filter(([key, value]) => labels[key] && value)), true, form.name_tr, category);
+      }
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -103,7 +109,7 @@ export default function ProductAiAssistant({ form, setField, applyDraft, selectF
                 </div>
                 <div className="flex shrink-0 flex-col gap-1">
                   <button type="button" onClick={() => setField(key, value)} className="rounded border px-2 py-1">Kullan</button>
-                  {key !== "slug" && <button type="button" disabled={busy} onClick={() => run(false, key)}
+                  {key !== "slug" && key !== "specs" && <button type="button" disabled={busy} onClick={() => run(false, key)}
                     className="text-xs text-blue-700 underline">Yeniden üret</button>}
                 </div>
               </div>

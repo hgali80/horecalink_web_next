@@ -13,6 +13,11 @@ export const maxDuration = 120;
 
 const roles = new Set(["admin", "super_admin"]);
 const technicalFields = ["capacity", "dimensions", "material", "fuelType", "power", "voltage", "warranty", "weight"];
+const specLabels = {
+  capacity: "Вместимость", dimensions: "Габариты", material: "Материал",
+  fuelType: "Тип питания", power: "Мощность", voltage: "Напряжение",
+  warranty: "Гарантия", weight: "Вес",
+};
 const contentFields = ["name", "shortDescription", "description", "highlightLines", "seoTitle", "metaDescription", "searchText", "tags"];
 const string = { type: "string" };
 const properties = Object.fromEntries([...contentFields, "groupKey", "categoryKey", "subcategoryKey", "itemTypeKey", "reviewNote"].map(key => [key, string]));
@@ -95,6 +100,8 @@ function parseResponse(response, input, references) {
     draft[spec.field] = spec.value.trim().slice(0, 200);
     evidence[spec.field] = urls.get(url);
   }
+  draft.specs = technicalFields.filter(key => draft[key])
+    .map(key => `${specLabels[key]}: ${draft[key]}`).join("\n");
   return {
     draft, evidence, sources: [...urls.values()].slice(0, 15), references,
     categoryLabel: category?.label,

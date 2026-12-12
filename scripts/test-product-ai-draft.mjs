@@ -40,6 +40,7 @@ test("product AI uses web research and returns only sourced technical values", a
   assert.equal(result.draft.power, "1 kW");
   assert.equal(result.evidence.power.url, modelUrl);
   assert.equal(result.draft.weight, undefined);
+  assert.equal(result.draft.specs, "Мощность: 1 kW");
   assert.equal(result.references[0].familyKey, "family-one");
   assert.equal(result.references[0].exact, true);
   const lookup = (await post({ text: async () => JSON.stringify({ ...input, referencesOnly: true }) })).body;

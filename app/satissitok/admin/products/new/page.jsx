@@ -212,10 +212,11 @@ export default function NewProductPage() {
 
   const itemTypes = selectedCategories.find(item => item.key === form.categoryKey)?.itemTypes || [];
 
-  function applyDraft(values, onlyEmpty = false) {
-    setForm(current => ({
+  function applyDraft(values, onlyEmpty = false, expectedName, category) {
+    setForm(current => expectedName !== undefined && current.name_tr !== expectedName ? current : ({
       ...current,
       ...Object.fromEntries(Object.entries(values).filter(([key]) => !onlyEmpty || !current[key])),
+      ...(category && !current.categoryKey && (!current.groupKey || current.groupKey === category.groupKey) ? category : {}),
     }));
   }
 

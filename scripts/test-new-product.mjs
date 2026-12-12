@@ -119,6 +119,15 @@ test("validation runs before any reservation or upload", async () => {
   assert.equal((await get("equipment")).body.code, "100001");
 });
 
+test("SKU allocation uses stored SKU even when it differs from the document ID", async () => {
+  const { get, post, products } = harness();
+  products.set("old-product", { sku: 102500, slug: "old-product" });
+  products.set("another", { sku: "312345", slug: "another" });
+  assert.equal((await get("equipment")).body.code, "102501");
+  assert.equal((await get("stainless-steel")).body.code, "312346");
+  assert.equal((await post()).body.id, "102501");
+});
+
 test("equipment type and product family are preserved when an equipment product has no subcategory", () => {
   const flatCategory = { ...category, itemTypes: [{ key: "mixer", label: "Mikser" }] };
   const input = { ...form, subcategoryKey: "", itemTypeKey: "mixer", webPublished: true,
