@@ -1,6 +1,7 @@
 // Legacy keys from the import workbook; keep old links and translations usable.
 export const catalogKeyAliases = {
   "group": {
+    "ekipman": "equipment",
     "paslanmaz": "stainless-steel"
   },
   "main": {

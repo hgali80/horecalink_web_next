@@ -7,17 +7,8 @@ const nextConfig = {
     ],
   },
   async redirects() {
-    const { COPPER_CATEGORY, COPPER_SERVING, LEGACY_COPPER_SERVING } = await import("./app/data/copperCatalog.js");
-    const destination = `/catalog/equipment/${COPPER_CATEGORY}/${COPPER_SERVING}`;
-    return LEGACY_COPPER_SERVING.flatMap((alias) => ["equipment", "ekipman"].flatMap((group) => [
-        COPPER_CATEGORY,
-        "bakir-urunler-ve-sunum-ekipmanlari",
-        "bakir-urunler",
-      ].map((category) => ({
-        source: `/catalog/${group}/${category}/${alias}`,
-        destination,
-        permanent: true,
-      }))));
+    const { getEquipmentRedirects } = await import("./app/lib/catalog/equipmentCatalog.js");
+    return getEquipmentRedirects();
   },
 
   async headers() {

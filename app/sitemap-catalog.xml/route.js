@@ -6,6 +6,7 @@ import {
   getTodayDate,
 } from "../lib/server/sitemapUtils";
 import { normalizeCatalogPath } from "../lib/catalog/catalogKeys";
+import { getEquipmentProductCategory } from "../lib/catalog/equipmentCatalog.js";
 import { getInstitutionalProductCategory } from "../lib/catalog/institutionalCatalog.js";
 
 export const revalidate = 3600;
@@ -27,8 +28,9 @@ export async function GET() {
 
     if (!group) continue;
     const institutional = group === "institutional";
-    const category = institutional ? getInstitutionalProductCategory(product) : rawCategory;
-    const subcategory = institutional ? "" : rawSubcategory;
+    const equipment = group === "equipment";
+    const category = equipment ? getEquipmentProductCategory(product) : institutional ? getInstitutionalProductCategory(product) : rawCategory;
+    const subcategory = institutional || equipment ? "" : rawSubcategory;
 
     const groupPath = `/catalog/${group}`;
     if (!seen.has(groupPath)) {

@@ -1,3 +1,4 @@
+import { filterEquipmentCatalogProducts } from "../catalog/equipmentCatalog.js";
 import { filterInstitutionalCatalogProducts } from "../catalog/institutionalCatalog.js";
 import { canonicalCatalogKey } from "../catalog/catalogKeys.js";
 // app/lib/firestore/products.js
@@ -203,7 +204,8 @@ export async function getCatalogProducts({
   categoryKey = null,
   subcategoryKey = null,
 }) {
-  const snapshots = await Promise.all(getCatalogProductFilters({ groupKey, categoryKey, subcategoryKey })
+  const equipment = canonicalCatalogKey("group", groupKey) === "equipment";
+  const snapshots = await Promise.all(getCatalogProductFilters(equipment ? { groupKey } : { groupKey, categoryKey, subcategoryKey })
     .map((constraints) => getDocs(query(
       collection(db, "products"),
       where("active", "==", true),
@@ -212,6 +214,7 @@ export async function getCatalogProducts({
     ))));
   const products = snapshots.flatMap((snapshot) => snapshot.docs)
     .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0).map(normalizeProduct).sort(sortProducts);
+  if (equipment) return filterEquipmentCatalogProducts(products, categoryKey);
   return canonicalCatalogKey("group", groupKey) === "institutional"
     ? filterInstitutionalCatalogProducts(products, canonicalCatalogKey("main", categoryKey))
     : products;

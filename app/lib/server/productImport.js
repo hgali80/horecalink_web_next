@@ -1,4 +1,4 @@
-﻿import "server-only";
+import "server-only";
 import { syncWhatsAppProduct } from "./whatsappCatalog";
 
 import fs from "fs";
@@ -7,6 +7,7 @@ import * as xlsx from "xlsx";
 import { FieldValue } from "firebase-admin/firestore";
 import { loadProductImageIndex } from "./productImageInventory";
 import { categoryMap } from "../../data/categoryMap";
+import { equipmentCategories } from "../catalog/equipmentCatalog.js";
 import { COPPER_CATEGORY } from "../../data/copperCatalog";
 import { mergeDiscoveredProductImageNames } from "../productImageNames.mjs";
 
@@ -341,7 +342,8 @@ function buildProductPayload(rowObject, rowNumber) {
   const categoryKey = toText(rowObject.categoryKey);
   const subcategoryKey = toText(rowObject.subcategoryKey);
   const catalogEntry = categoryMap[subcategoryKey];
-  if (categoryKey === COPPER_CATEGORY || catalogEntry?.categoryKey === COPPER_CATEGORY) {
+  const flatEquipment = groupKey === "equipment" && !subcategoryKey && Object.hasOwn(equipmentCategories, categoryKey);
+  if (!flatEquipment && (categoryKey === COPPER_CATEGORY || catalogEntry?.categoryKey === COPPER_CATEGORY)) {
     if (catalogEntry?.categoryKey !== categoryKey || catalogEntry.groupKey !== groupKey) {
       throw new Error(`Satir ${rowNumber}: Bakir urun kategori anahtarlari gecersiz (${sku}).`);
     }

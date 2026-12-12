@@ -8,7 +8,7 @@ import {
 import { useLang } from "../context/LanguageContext";
 import { buildCatalogTree } from "../lib/catalog/categoryTree";
 import {
-  CATEGORY_GROUPS, CATEGORY_COLORS, categoryImageKey, readCategoryImagesResponse,
+  CATEGORY_GROUPS, CATEGORY_COLORS, getCategoryImageSrc, readCategoryImagesResponse,
 } from "../lib/categoryImages";
 import MainCategoryImage from "../components/MainCategoryImage";
 
@@ -155,7 +155,7 @@ export default function CatalogLandingPage() {
                     href={`/catalog/${key}/${category.key}`}
                     className="group relative block overflow-hidden rounded-xl shadow-sm transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
                   >
-                    <MainCategoryImage src={images[categoryImageKey(key, category.key)]?.src} group={key} />
+                    <MainCategoryImage src={getCategoryImageSrc(images, key, category.key)} group={key} />
                     <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 px-3 pb-3 text-white sm:px-4 sm:pb-4">
                       <h3 className="text-base font-semibold leading-snug sm:text-lg">{category.label}</h3>
                       <ArrowRight aria-hidden="true" size={16} className="mb-0.5 shrink-0 transition-transform motion-safe:group-hover:translate-x-0.5" />

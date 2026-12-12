@@ -137,6 +137,9 @@ const getCachedPublishedProductsForSitemap = unstable_cache(async () => {
         id: doc.id,
         slug: cleanText(data.slug) || doc.id,
         sku: cleanText(data.sku),
+        name: cleanText(data.name),
+        name_tr: cleanText(data.name_tr),
+        itemTypeKey: cleanText(data.itemTypeKey || data.taxonomy?.itemTypeKey),
         groupKey: cleanText(data.groupKey || data.group),
         categoryKey: cleanText(data.categoryKey || data.main_category || data.category),
         subcategoryKey: cleanText(
@@ -151,7 +154,7 @@ const getCachedPublishedProductsForSitemap = unstable_cache(async () => {
       };
     })
     .filter((product) => product.active && product.webPublished && product.slug);
-}, ["published-products-sitemap-v1"], {
+}, ["published-products-sitemap-v2"], {
   revalidate: 3600,
   tags: [PUBLIC_PRODUCTS_CACHE_TAG],
 });

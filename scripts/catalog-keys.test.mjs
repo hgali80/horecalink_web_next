@@ -6,6 +6,7 @@ import { institutionalCategorySkus } from '../app/data/institutionalCategorySkus
 import { filterInstitutionalCatalogProducts, getInstitutionalCategory, getPlasticPackagingFamily, plasticPackagingCategory, plasticPackagingHref } from '../app/lib/catalog/institutionalCatalog.js';
 import { getCatalogCategoryStaticParams, getCatalogSubcategoryStaticParams } from '../app/lib/catalog/catalogStaticParams.js';
 import vm from 'node:vm';
+import { equipmentCategories, filterEquipmentCatalogProducts, getEquipmentCategoryLabel, getEquipmentProductType, getEquipmentFacetValues } from '../app/lib/catalog/equipmentCatalog.js';
 import { categoryMap } from '../app/data/categoryMap.js';
 import { categoryData } from '../app/data/categoryData.js';
 import { catalogKeyAliases } from '../app/data/catalogKeyAliases.js';
@@ -15,7 +16,7 @@ import { categoryTranslationOverrides } from '../app/lib/catalog/catalogTranslat
 function labelsHarness() {
   const source = fs.readFileSync('app/lib/catalog/catalogLabels.js', 'utf8')
     .replace(/import\s+[\s\S]*?from\s+"[^"]+";\s*/g, '').replace(/export\s+/g, '');
-  const context = vm.createContext({ categoryMap, categoryTranslationOverrides, canonicalCatalogKey, legacyCatalogKey });
+  const context = vm.createContext({ categoryMap, categoryTranslationOverrides, canonicalCatalogKey, legacyCatalogKey, getEquipmentCategoryLabel });
   vm.runInContext(source, context);
   return context;
 }
@@ -88,7 +89,7 @@ test('copper navigation, labels and legacy redirects use the same keys', async (
 
   for (const lang of ['tr', 'ru', 'kz', 'en']) {
     assert.equal(labels.getMainCategoryLabel({ lang, categoryKey: copper }),
-      categoryTranslationOverrides.main['bakir-urunler-ve-sunum-ekipmanlari'][lang]);
+      getEquipmentCategoryLabel(copper, lang));
     assert.equal(labels.getSubcategoryLabel({ lang, subcategoryKey: boilers }),
       categoryTranslationOverrides.sub['bakir-cay-kazanlari'][lang]);
   }
@@ -98,10 +99,10 @@ test('copper navigation, labels and legacy redirects use the same keys', async (
   for (const sub of ['copper-cezves', 'copper-pans', 'bakir-cezveler', 'bakir-tavalar']) {
     assert.equal(canonicalCatalogKey('sub', sub), serving);
     assert.equal(categoryMap[sub], undefined);
-    assert.deepEqual(redirects.find(({ source }) => source === `/catalog/equipment/${copper}/${sub}`), {
-      source: `/catalog/equipment/${copper}/${sub}`,
-      destination: `/catalog/equipment/${copper}/${serving}`,
-      permanent: true,
+    assert.deepEqual(redirects.find(({ source }) => source === `/catalog/:equipmentGroup(equipment|ekipman)/${copper}/${sub}`), {
+      source: `/catalog/:equipmentGroup(equipment|ekipman)/${copper}/${sub}`,
+      destination: `/catalog/equipment/${copper}?type=${serving}`,
+      statusCode: 301,
     });
   }
 });
@@ -142,4 +143,30 @@ test('institutional catalog uses the workbook assignments with flat routes', () 
   assert.equal(plasticPackagingHref('shrink-film'), '/catalog/institutional/plastic-packaging-and-garbage-bags?family=shrink-film');
   assert.deepEqual(getCatalogProductFilters({ groupKey: 'institutional', categoryKey: plasticPackagingCategory }),
     [[['groupKey', '==', 'institutional']]]);
+});
+
+test('equipment is flat and preserves type filters while moving old products', () => {
+  const categories = getCatalogCategoryStaticParams().filter(({ group }) => group === 'equipment');
+  assert.deepEqual(categories.map(({ category }) => category), Object.keys(equipmentCategories));
+  assert.equal(categories.length, 13);
+  assert.ok(getCatalogSubcategoryStaticParams().every(({ group }) => group !== 'equipment'));
+  const items = [
+    { sku: '101811', categoryKey: 'tea-coffee-and-beverage-equipment', subcategoryKey: 'tea-machines' },
+    { sku: '200001', categoryKey: 'tea-coffee-and-beverage-equipment', subcategoryKey: 'coffee-equipment', name: 'Аппарат для кофе на песке' },
+    { sku: '200002', categoryKey: 'fast-food-equipment', itemTypeKey: 'hot-dog-machines', applicationKeys: 'snack-bar, buffet' },
+    { sku: '200003', categoryKey: 'cooking-equipment', subcategoryKey: 'fryers', capacity: '8 l' },
+  ];
+  const copper = 'copper-tea-and-sand-coffee-equipment';
+  assert.deepEqual(filterEquipmentCatalogProducts(items, copper), items.slice(0, 2));
+  assert.deepEqual(filterEquipmentCatalogProducts(items, 'fast-food-equipment'), [items[2]]);
+  assert.deepEqual(filterEquipmentCatalogProducts(items, 'cooking-equipment'), [items[3]]);
+  assert.equal(getEquipmentProductType(items[0]), 'copper-tea-boilers');
+  assert.equal(getEquipmentProductType(items[1]), 'sand-coffee-machines');
+  assert.deepEqual(getEquipmentFacetValues(items[2], 'application'), ['snack-bar', 'buffet']);
+  assert.deepEqual(getEquipmentFacetValues(items[3], 'capacity'), ['8 l']);
+  for (const [subcategoryKey, { groupKey, categoryKey }] of Object.entries(categoryMap)) {
+    if (groupKey !== 'equipment') continue;
+    const legacyProduct = { categoryKey, subcategoryKey };
+    assert.equal(categories.filter(({ category }) => filterEquipmentCatalogProducts([legacyProduct], category).length).length, 1, subcategoryKey);
+  }
 });

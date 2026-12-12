@@ -1,5 +1,6 @@
 // app/lib/catalog/catalogLabels.js
 
+import { getEquipmentCategoryLabel } from "./equipmentCatalog.js";
 import { categoryMap } from "../../data/categoryMap";
 import { categoryTranslationOverrides } from "./catalogTranslationOverrides";
 import { canonicalCatalogKey, legacyCatalogKey } from "./catalogKeys";
@@ -307,6 +308,8 @@ export function getGroupLabel({ t, lang, groupKey, fallback }) {
 }
 
 export function getMainCategoryLabel({ t, lang, categoryKey, fallback }) {
+  const equipmentLabel = getEquipmentCategoryLabel(canonicalCatalogKey("main", categoryKey), lang);
+  if (equipmentLabel) return equipmentLabel;
   categoryKey = legacyCatalogKey("main", canonicalCatalogKey("main", categoryKey));
   const override = getOverrideLabel("main", categoryKey, lang);
   if (override) return override;

@@ -24,8 +24,9 @@ import { getCatalogLabels } from "../lib/catalog/categoryLabels";
 import { getCatalogSeoContent } from "../lib/catalog/catalogSeoContent";
 import { getCatalogProducts } from "../lib/firestore/products";
 import { useLang } from "../context/LanguageContext";
-import { normalizeCatalogGroupKey } from "../lib/catalog/catalogLabels";
+import { getSubcategoryLabel, normalizeCatalogGroupKey } from "../lib/catalog/catalogLabels";
 import { compareProductsByCategoryOrder } from "../lib/catalog/productSort";
+import { equipmentFacetLabels, getEquipmentFacetValues, getEquipmentProductType } from "../lib/catalog/equipmentCatalog.js";
 import { normalizeCatalogPath } from "../lib/catalog/catalogKeys";
 
 const PAGE_SIZE = 12;
@@ -160,6 +161,24 @@ export default function CatalogListingClient({
   const brandValue = searchParams.get("brand") || "";
   const packagingCatalog = normalizedGroup === "institutional" && category === plasticPackagingCategory;
   const family = packagingCatalog ? packagingFamilies.find(({ slug }) => slug === searchParams.get("family")) : undefined;
+  const equipmentCatalog = normalizedGroup === "equipment" && Boolean(category);
+  const itemType = equipmentCatalog ? searchParams.get("type") || "" : "";
+  const facets = useMemo(() => equipmentCatalog ? Object.keys(equipmentFacetLabels).map(key => ({
+    key, selected: searchParams.get(key) || "",
+  })) : [], [equipmentCatalog, searchParams]);
+  const equipmentTypes = useMemo(() => equipmentCatalog
+    ? [...new Set(products.map(getEquipmentProductType).filter(Boolean))].map(key => ({
+        key, label: key === "sand-coffee-machines"
+          ? ({ tr: "Kumda Kahve Makineleri", ru: "Аппараты для кофе на песке", kz: "Құмда кофе дайындау аппараттары", en: "Sand Coffee Machines" }[lang])
+          : getSubcategoryLabel({ t, lang, subcategoryKey: key }),
+      })).sort((a, b) => a.label.localeCompare(b.label))
+    : [], [equipmentCatalog, lang, products, t]);
+  const equipmentFacets = useMemo(() => {
+    if (!equipmentCatalog) return [];
+    const candidates = products.filter(product => !itemType || getEquipmentProductType(product) === itemType);
+    return facets.map(facet => ({ ...facet, options: [...new Set(candidates.flatMap(product => getEquipmentFacetValues(product, facet.key)))].sort() }))
+      .filter(facet => facet.selected || facet.options.length > 1);
+  }, [equipmentCatalog, facets, itemType, products]);
   const pageValue = Number(searchParams.get("page") || 1);
 
   useEffect(() => {
@@ -202,6 +221,8 @@ export default function CatalogListingClient({
     const normalizedQuery = normalizeText(searchValue);
 
     const next = products.filter((product) => {
+      if (itemType && getEquipmentProductType(product) !== itemType) return false;
+      if (facets.some(({ key, selected }) => selected && !getEquipmentFacetValues(product, key).includes(selected))) return false;
       if (family && getPlasticPackagingFamily(product) !== family.slug) return false;
       if (brandValue && getBrandLabel(product) !== brandValue) return false;
       if (normalizedQuery && !getSearchBlob(product).includes(normalizedQuery)) return false;
@@ -209,7 +230,7 @@ export default function CatalogListingClient({
     });
 
     return groupProductFamilies(sortFilteredProducts(next, sortValue));
-  }, [brandValue, family, products, searchValue, sortValue]);
+  }, [brandValue, facets, family, itemType, products, searchValue, sortValue]);
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
   const currentPage = Math.min(Math.max(1, pageValue), totalPages);
@@ -462,6 +483,43 @@ export default function CatalogListingClient({
             </button>
           </div>
 
+          {normalizedGroup === "equipment" && !category && (
+            <nav aria-label={labels.groupLabel} className="mt-6 grid grid-cols-2 gap-2 md:grid-cols-3">
+              {tree.find(groupItem => groupItem.key === normalizedGroup)?.categories.map(categoryItem => (
+                <Link key={categoryItem.key} href={getCategoryHref(normalizedGroup, categoryItem.key)}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-semibold text-slate-700 hover:border-slate-400">
+                  {categoryItem.label}
+                </Link>
+              ))}
+            </nav>
+          )}
+          {equipmentTypes.length > 0 && (
+            <div className="mt-6 flex flex-wrap gap-2">
+              {[{ key: "", label: t("filters.all") || "All" }, ...equipmentTypes].map(({ key, label }) => (
+                <button key={key} type="button" aria-pressed={itemType === key}
+                  onClick={() => updateParams({ ...Object.fromEntries(facets.map(({ key: facet }) => [facet, null])), type: key })}
+                  className={`rounded-full border px-4 py-2 text-sm font-semibold ${itemType === key ? "border-[#1d3246] bg-[#1d3246] text-white" : "border-slate-200 bg-white text-slate-700"}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {equipmentFacets.length > 0 && (
+            <div className="mt-4 flex flex-wrap gap-3">
+              {equipmentFacets.map(({ key, options, selected }) => {
+                const label = equipmentFacetLabels[key][lang] || equipmentFacetLabels[key].en;
+                return (
+                  <select key={key} aria-label={label} value={selected}
+                    onChange={event => updateParams({ [key]: event.target.value })}
+                    className="max-w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
+                    <option value="">{label}</option>
+                    {selected && !options.includes(selected) && <option value={selected}>{selected}</option>}
+                    {options.map(value => <option key={value} value={value}>{value}</option>)}
+                  </select>
+                );
+              })}
+            </div>
+          )}
           <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_240px_180px]">
             <div className="relative">
               <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />

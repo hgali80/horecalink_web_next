@@ -1,6 +1,7 @@
 // app/categories/page.jsx
 "use client";
 
+import { equipmentCategories, getEquipmentProductCategory } from "../lib/catalog/equipmentCatalog.js";
 import { getInstitutionalProductCategory, institutionalCategories } from "../lib/catalog/institutionalCatalog";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -78,7 +79,7 @@ function CategoriesContent() {
   }, [db]);
 
   const mainCategories = useMemo(
-    () => selectedGroup === "institutional" ? institutionalCategories : categoryData[selectedGroup]?.mainCategories || {},
+    () => selectedGroup === "equipment" ? equipmentCategories : selectedGroup === "institutional" ? institutionalCategories : categoryData[selectedGroup]?.mainCategories || {},
     [selectedGroup]
   );
   const mainCategoryKeys = useMemo(() => Object.keys(mainCategories), [mainCategories]);
@@ -98,8 +99,8 @@ function CategoriesContent() {
     return groupProductFamilies(allProducts
       .filter((p) => {
         const { groupKey, categoryKey, subcategoryKey } = resolveProductCategoryKeys(p);
-        if (selectedGroup === "institutional") {
-          const category = getInstitutionalProductCategory(p);
+        if (selectedGroup === "institutional" || selectedGroup === "equipment") {
+          const category = selectedGroup === "equipment" ? getEquipmentProductCategory(p) : getInstitutionalProductCategory(p);
           return groupKey === selectedGroup && Boolean(category) &&
             (!selectedMainCategories.length || selectedMainCategories.includes(category)) &&
             (p.name || p.name_tr || "").toLowerCase().includes(searchQuery.trim().toLowerCase());

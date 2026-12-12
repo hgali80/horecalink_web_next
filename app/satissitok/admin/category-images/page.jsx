@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { auth } from '@/firebase';
 import { useLang } from '@/app/context/LanguageContext';
 import { buildCatalogTree } from '@/app/lib/catalog/categoryTree';
-import { CATEGORY_GROUPS, CATEGORY_COLORS, categoryImageKey, readCategoryImagesResponse } from '@/app/lib/categoryImages';
+import { CATEGORY_GROUPS, CATEGORY_COLORS, categoryImageKey, getCategoryImageSrc, readCategoryImagesResponse } from '@/app/lib/categoryImages';
 import { validateBannerFile } from '@/app/lib/homeBanner';
 import MainCategoryImage from '@/app/components/MainCategoryImage';
 
@@ -91,7 +91,7 @@ export default function CategoryImagesAdmin() {
   return <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
     <Link href="/satissitok/admin" className="text-sm text-blue-700 underline">Yönetim paneline dön</Link>
     <h1 className="text-2xl font-bold">Ana Kategori Görselleri</h1>
-    <p className="rounded-xl bg-blue-50 p-4 text-sm leading-6 text-slate-700">Her kategori için tek tek görsel seçip önizleyin, ardından kartın Kaydet düğmesine basın. JPG, PNG veya WebP yükleyebilirsiniz. Üst sınır 10 MB ve 36 megapikseldir. Kartın görsel alanı yatay 4:3 oranındadır. Önerilen boyut 1000 × 750 pikseldir (genişlik × yükseklik). Farklı oranlardaki görsellerin kenarları kırpılabilir. Kategori adı kartta görselin altında yer alır. Görsel atanmayan kategorilerde grup ikonu gösterilir.</p>
+    <p className="rounded-xl bg-blue-50 p-4 text-sm leading-6 text-slate-700">Her kategori için bir görsel seçin, önizleyin ve Kaydet düğmesine basın. JPG, PNG veya WebP yükleyebilirsiniz. Üst sınır 10 MB ve 36 megapikseldir. Kartlar yatay 4:3 oranındadır. Önerilen boyut 1000 × 750 pikseldir. Farklı oranlardaki görsellerin kenarları kırpılabilir. Geçiş görseli bulunan kartlarda, kategoriye özel bir görsel kaydedilene kadar mevcut görsel yayınlanır.</p>
     <Link href="/catalog" target="_blank" rel="noopener noreferrer" className="inline-block text-blue-700 underline">Kategori sayfasını görüntüle</Link>
     <div className="sticky top-2 z-10" aria-live="polite">
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
@@ -101,20 +101,25 @@ export default function CategoryImagesAdmin() {
     {!loaded ? <p>{error ? 'Görseller yüklenemedi. Sayfayı yenileyip tekrar deneyin.' : 'Yükleniyor…'}</p> : CATEGORY_GROUPS.map(key => {
       const group = tree.find(item => item.key === key);
       if (!group) return null;
-      return <section key={key}><h2 className="mb-4 text-xl font-bold">{group.label}</h2>
+      return <section key={key}><h2 className="mb-4 text-xl font-bold">{group.label}{key === 'equipment' && ` · ${group.categories.length} kategori`}</h2>
         <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">{group.categories.map(category => {
           const id = categoryImageKey(key, category.key);
+          const savedSrc = images[id]?.src;
+          const publishedSrc = getCategoryImageSrc(images, key, category.key);
           return <article key={id} className="overflow-hidden rounded-2xl border-[3px] bg-white" style={{ borderColor: CATEGORY_COLORS[key] }}>
-            <MainCategoryImage src={drafts[id]?.src || images[id]?.src} group={key} />
+            <MainCategoryImage src={drafts[id]?.src || publishedSrc} group={key} />
             <div className="space-y-3 p-4">
               <h3 className="font-semibold text-slate-800">{category.label}</h3>
+              {!drafts[id] && !savedSrc && publishedSrc && (
+                <p className="text-xs text-slate-600">Geçiş görseli yayında. Bu kategoriye özel bir görsel yükleyebilirsiniz.</p>
+              )}
               <fieldset disabled={Boolean(busy)} className="space-y-3 disabled:opacity-50">
                 <label className="block text-sm font-medium" htmlFor={id}>Görsel yükle / değiştir</label>
                 <input id={id} type="file" accept="image/jpeg,image/png,image/webp" className="block w-full text-xs" onChange={event => selectFile(event, id)} />
                 <div className="flex flex-wrap gap-2 text-sm">
                   <button type="button" disabled={!drafts[id]} onClick={() => save(id, category.label)} className="rounded-lg bg-slate-800 px-3 py-2 text-white disabled:opacity-40">Kaydet</button>
                   {drafts[id] && <button type="button" onClick={() => clearDraft(id)} className="rounded-lg border px-3 py-2">Vazgeç</button>}
-                  {images[id] && <button type="button" onClick={() => save(id, category.label, true)} className="rounded-lg border px-3 py-2 text-red-700">Kaldır</button>}
+                  {savedSrc && <button type="button" onClick={() => save(id, category.label, true)} className="rounded-lg border px-3 py-2 text-red-700">Kaldır</button>}
                 </div>
                 {drafts[id] && <p className="text-xs text-amber-700">Önizleme — henüz kaydedilmedi.</p>}
               </fieldset>

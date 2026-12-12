@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { getEquipmentProductCategory } from "../../lib/catalog/equipmentCatalog.js";
 import { getInstitutionalProductCategory } from "../../lib/catalog/institutionalCatalog";
 import { useState } from "react";
 import {
@@ -227,8 +228,10 @@ export default function ProductDetailClient({ product, relatedProducts, familyVa
   const subcategoryKey = cleanText(product?.subcategoryKey);
 
   const institutionalCategory = groupKey === "institutional" ? getInstitutionalProductCategory(product) : "";
-  const categoryHref =
-    institutionalCategory
+  const equipmentCategory = groupKey === "equipment" ? getEquipmentProductCategory(product) : "";
+  const categoryHref = equipmentCategory
+    ? `/catalog/equipment/${equipmentCategory}`
+    : institutionalCategory
       ? `/catalog/institutional/${institutionalCategory}`
       : groupKey && categoryKey && subcategoryKey
         ? `/catalog/${groupKey}/${categoryKey}/${subcategoryKey}`

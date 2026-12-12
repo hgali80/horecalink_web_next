@@ -1,4 +1,5 @@
 //app/catalog/[group]/[category]/page.jsx
+import { equipmentRedirectHref, getEquipmentCategory } from "../../../lib/catalog/equipmentCatalog.js";
 import { permanentRedirect } from "next/navigation";
 import { canonicalCatalogKey } from "../../../lib/catalog/catalogKeys";
 import { getInstitutionalCategory, plasticPackagingCategory, plasticPackagingHref } from "../../../lib/catalog/institutionalCatalog";
@@ -21,6 +22,11 @@ export async function generateMetadata({ params }) {
 
 export default async function CatalogCategoryPage({ params, searchParams }) {
   const [{ group, category }, initialSearchParams] = await Promise.all([params, searchParams]);
+
+  if (canonicalCatalogKey("group", group) === "equipment" &&
+      (group !== "equipment" || category !== getEquipmentCategory(category))) {
+    permanentRedirect(equipmentRedirectHref(category, "", initialSearchParams));
+  }
 
   if (canonicalCatalogKey("group", group) === "institutional") {
     const target = getInstitutionalCategory(category);

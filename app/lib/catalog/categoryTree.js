@@ -1,6 +1,7 @@
 // app/lib/catalog/categoryTree.js
 
 import { institutionalCategories, plasticPackagingCategory } from "./institutionalCatalog.js";
+import { equipmentCategories } from "./equipmentCatalog.js";
 import { categoryMap } from "../../data/categoryMap";
 import {
   getGroupLabel,
@@ -66,10 +67,16 @@ export function buildCatalogTree({ t, lang }) {
     ])
   );
 
+  groups.equipment.categories = Object.fromEntries(Object.keys(equipmentCategories).map(key => [key, {
+    key,
+    label: getMainCategoryLabel({ t, lang, categoryKey: key }),
+    subcategories: [],
+  }]));
+
   return Object.values(groups)
     .map((group) => ({
       ...group,
-      categories: group.key === "institutional"
+      categories: ["institutional", "equipment"].includes(group.key)
         ? Object.values(group.categories)
         : Object.values(group.categories)
             .map((category) => ({
