@@ -1,6 +1,7 @@
 import { normalizeProductInput, validateChanges } from "./productInput.mjs";
 
 export const MAX_PRODUCT_PHOTO_BYTES = 4 * 1024 * 1024;
+export const MAX_PRODUCT_PHOTOS = 10;
 export const PRODUCT_PHOTO_EXTENSIONS = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -83,6 +84,7 @@ export function validateNewProduct(form, files, groups, categories, subcategorie
       }
     }
   }
+  if (files.length > MAX_PRODUCT_PHOTOS) throw new Error(`En fazla ${MAX_PRODUCT_PHOTOS} fotoğraf yüklenebilir.`);
   if (files.some((file) => !file.size || !Object.hasOwn(PRODUCT_PHOTO_EXTENSIONS, file.type))) {
     throw new Error("Fotoğraflar JPEG, PNG, WebP veya AVIF olmalı.");
   }

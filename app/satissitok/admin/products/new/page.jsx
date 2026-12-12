@@ -9,7 +9,8 @@ import { ArrowLeft, Home, Save } from "lucide-react";
 import { GROUP_OPTIONS, NEW_CATEGORY_OPTIONS, NEW_SUBCATEGORY_OPTIONS } from "../catalogOptions";
 import ProductAiAssistant, { requestProductResearch } from "./ProductAiAssistant";
 import { auth } from "@/firebase";
-import { buildRussianSeo, validateNewProduct } from "@/app/lib/newProduct.mjs";
+import { buildRussianSeo, MAX_PRODUCT_PHOTOS, validateNewProduct } from "@/app/lib/newProduct.mjs";
+import { prepareProductPhotos } from "@/app/lib/prepareProductPhotos.mjs";
 
 const BADGE_OPTIONS = [
   { value: "new", label: "Yeni" },
@@ -237,7 +238,8 @@ export default function NewProductPage() {
 
     try {
       const product = { ...form, webPublished: publish };
-      validateNewProduct(product, photos, GROUP_OPTIONS, NEW_CATEGORY_OPTIONS, NEW_SUBCATEGORY_OPTIONS);
+      const preparedPhotos = await prepareProductPhotos(photos);
+      validateNewProduct(product, preparedPhotos, GROUP_OPTIONS, NEW_CATEGORY_OPTIONS, NEW_SUBCATEGORY_OPTIONS);
       const user = auth.currentUser;
       if (!user) throw new Error("Oturum bulunamadı. Lütfen tekrar giriş yapın.");
 
@@ -249,7 +251,7 @@ export default function NewProductPage() {
       const payload = new FormData();
       payload.set("operationId", operationId.current);
       payload.set("product", JSON.stringify(product));
-      photos.forEach((file) => payload.append("photos", file));
+      preparedPhotos.forEach((file) => payload.append("photos", file));
       const response = await fetch("/api/admin/products", {
         method: "POST",
         headers: { Authorization: "Bearer " + await user.getIdToken() },
@@ -598,13 +600,18 @@ export default function NewProductPage() {
           </Field>
         </Section>
 
-        <Section id="new-product-photos" title="Fotoğraflar" description="İlk fotoğraf kapak olur. JPEG, PNG, WebP veya AVIF. Toplam en fazla 4 MB.">
+        <Section id="new-product-photos" title="Fotoğraflar" description={`İlk fotoğraf kapak olur. JPEG, PNG, WebP veya AVIF. En fazla ${MAX_PRODUCT_PHOTOS} fotoğraf, dosya başına 20 MB. Büyük fotoğraflar kayıtta otomatik küçültülür.`}>
           <input aria-label="Ürün fotoğrafları" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple
             className="block w-full text-sm"
             onChange={(event) => {
               const selected = Array.from(event.target.files);
-              setPhotos((current) => [...current, ...selected]);
               event.target.value = "";
+              if (photos.length + selected.length > MAX_PRODUCT_PHOTOS) {
+                setErr(`En fazla ${MAX_PRODUCT_PHOTOS} fotoğraf ekleyebilirsiniz.`);
+                return;
+              }
+              setErr("");
+              setPhotos((current) => [...current, ...selected]);
             }} />
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(8rem,10rem))] gap-3">
             {photos.map((file, index) => (
