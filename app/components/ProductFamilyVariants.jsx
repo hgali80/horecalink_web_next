@@ -33,7 +33,7 @@ export default function ProductFamilyVariants({ product, variants = [], status =
 
   if (!variants.length) return null;
   const matching = variants.filter((item) =>
-    [item.dimensions, item.manufacturerCode, item.sku].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+    [item.name, item.name_tr, item.dimensions, item.manufacturerCode, item.sku].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
   return (
     <section id="series-variants" className="mt-12 scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-4 sm:p-8">
       <h2 className="text-xl font-bold text-[#1d3246]">{labels.title}</h2>
@@ -47,8 +47,13 @@ export default function ProductFamilyVariants({ product, variants = [], status =
           </tr></thead>
           <tbody>{matching.map((item) => {
             const selected = item.id === product.id;
+            const productName = (lang === "tr" && item.name_tr?.trim()) ||
+              item.name?.trim() || item.name_tr?.trim() || item.manufacturerCode || item.sku || item.id;
             return <tr key={item.id} className={selected ? "bg-cyan-50" : "border-b border-slate-100"}>
-              <td className="p-3 font-medium">{item.manufacturerCode}<span className="block text-xs text-slate-500">SKU: {item.sku || item.id}</span></td>
+              <td className="whitespace-normal break-words p-3 font-medium">
+                {productName}
+                <span className="block text-xs text-slate-500">SKU: {item.sku || item.id}</span>
+              </td>
               <td className="whitespace-nowrap p-3">{item.dimensions || "—"}</td>
               <td className="whitespace-nowrap p-3">{Number(item.price) > 0 ? `${Number(item.price).toLocaleString("ru-RU")} ₸` : labels.quote}</td>
               <td className="p-3">
