@@ -24,6 +24,16 @@ async function getMaxProductCode(db, prefix) {
   return highest;
 }
 
+class ProductConflict extends Error {}
+
+function slugKey(value) {
+  return productSlug(value).replaceAll("-", "");
+}
+
+function identity(value) {
+  return String(value || "").trim().toLowerCase();
+}
+
 function codeCounter(db, prefix) {
   return db.collection("product_code_counters").doc(prefix);
 }
@@ -44,8 +54,29 @@ export async function GET(request) {
   }
 }
 
-async function reserveProductCode(db, prefix) {
-  const max = await getMaxProductCode(db, prefix);
+async function reserveProductCode(db, prefix, form) {
+  const snapshot = await db.collection("products").select("sku", "slug", "barcode", "brand", "manufacturerCode").get();
+  const slug = productSlug(form.slug || form.name);
+  const barcode = identity(form.barcode);
+  const brand = identity(form.brand);
+  const model = identity(form.manufacturerCode);
+  let max = 0;
+  for (const doc of snapshot.docs) {
+    const product = doc.data();
+    const sku = String(product.sku ?? "").trim();
+    for (const candidate of [doc.id, sku]) {
+      if (/^\d{6}$/.test(candidate) && candidate.startsWith(prefix)) max = Math.max(max, Number(candidate));
+    }
+    const existingSlug = productSlug(product.slug);
+    const legacyBase = existingSlug.replace(/-(\d{6})(?:-\d+)?$/, (suffix, code) =>
+      code === sku || code === doc.id ? "" : suffix
+    );
+    if ((existingSlug && [existingSlug, legacyBase].some(value => slugKey(value) === slugKey(slug))) ||
+        (barcode && barcode === identity(product.barcode)) ||
+        (brand && model && brand === identity(product.brand) && model === identity(product.manufacturerCode))) {
+      throw new ProductConflict(`Benzer ürün zaten kayıtlı (SKU: ${sku || doc.id}). Mevcut kaydı kontrol edin.`);
+    }
+  }
   const counter = codeCounter(db, prefix);
   return db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(counter);
@@ -62,17 +93,17 @@ async function storeProduct(db, operation, form, classification, code, imageName
     const previous = await transaction.get(operation);
     if (previous.exists) return previous.data();
 
-    let slug = baseSlug;
-    let slugRef;
-    for (let suffix = 0; ; suffix += 1) {
-      slugRef = db.collection("product_slug_claims").doc(slug);
-      const [claim, matches, idMatch] = await Promise.all([
-        transaction.get(slugRef),
-        transaction.get(products.where("slug", "==", slug).limit(1)),
-        transaction.get(products.doc(slug)),
-      ]);
-      if (!claim.exists && matches.empty && !idMatch.exists) break;
-      slug = baseSlug + "-" + code + (suffix ? "-" + suffix : "");
+    const slug = baseSlug;
+    const slugRef = db.collection("product_slug_claims").doc(slug);
+    const normalizedRef = db.collection("product_slug_claims").doc("_normalized_" + slugKey(slug));
+    const [claim, normalized, matches, idMatch] = await Promise.all([
+      transaction.get(slugRef),
+      transaction.get(normalizedRef),
+      transaction.get(products.where("slug", "==", slug).limit(1)),
+      transaction.get(products.doc(slug)),
+    ]);
+    if (claim.exists || normalized.exists || !matches.empty || idMatch.exists) {
+      throw new ProductConflict("Bu ürün adresi zaten kullanılıyor. Mevcut ürünü kontrol edin.");
     }
 
     const outcome = { id: code, slug };
@@ -82,6 +113,7 @@ async function storeProduct(db, operation, form, classification, code, imageName
       updatedAt: FieldValue.serverTimestamp(),
     });
     transaction.create(slugRef, { productId: code });
+    transaction.create(normalizedRef, { productId: code });
     transaction.create(operation, outcome);
     return outcome;
   });
@@ -153,7 +185,7 @@ export async function POST(request) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
-    code = await reserveProductCode(db, productCodePrefix(form.groupKey));
+    code = await reserveProductCode(db, productCodePrefix(form.groupKey), form);
     attempt = operation.id + "_" + code;
     const bucket = photos.length ? getAdminServices().adminStorage.bucket() : null;
     const imageNames = [];
@@ -176,6 +208,10 @@ export async function POST(request) {
     revalidatePublicProductPages();
     return NextResponse.json(outcome, { status: 201 });
   } catch (error) {
+    if (error instanceof ProductConflict) {
+      await clearUploadedPhotos(uploaded, attempt);
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
     console.error("Product creation failed", error);
     if (!commitStarted) {
       await clearUploadedPhotos(uploaded, attempt);

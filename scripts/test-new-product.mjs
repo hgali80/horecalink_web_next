@@ -17,7 +17,7 @@ const form = {
 };
 
 function harness({ failedWrite = false } = {}) {
-  const products = new Map([["100000", { slug: newProduct.productSlug(form.name) }]]);
+  const products = new Map([["100000", { slug: "existing-product", sku: "100000" }]]);
   const collections = new Map([["products", products]]);
   const stored = new Map();
   const db = {
@@ -94,18 +94,28 @@ test("shared series and Russian SEO are derived from the correct fields", () => 
   assert.equal(seo.metaDescription, "Стол для кухни");
 });
 
-test("creation allocates a code, disambiguates the slug, persists manual SEO and deduplicates retries", async () => {
+test("creation allocates a code, persists manual SEO and deduplicates retries", async () => {
   const { get, post, products } = harness();
   assert.equal((await get("institutional")).body.code, "100001");
   const result = await post({ ...form, seoTitle: "Стол HoReCa" });
   assert.equal(result.status, 201);
   assert.equal(result.body.id, "100001");
-  assert.equal(result.body.slug, newProduct.productSlug(form.name) + "-100001");
+  assert.equal(result.body.slug, newProduct.productSlug(form.name));
   assert.equal(products.get("100001").seoTitle, "Стол HoReCa");
   assert.equal(products.get("100001").main_category, category.label);
   assert.equal((await post()).body.id, "100001");
   products.delete("100001");
   assert.equal((await get("equipment")).body.code, "100002");
+});
+
+test("creation rejects equivalent slugs, identical barcodes and identical brand-model pairs", async () => {
+  const { post, products, stored } = harness();
+  products.set("100000", { sku: "100000", slug: "existing-product-100000", barcode: "12345", brand: "Anka", manufacturerCode: "A1" });
+  assert.equal((await post({ ...form, slug: "Existing Product" })).status, 409);
+  assert.equal((await post({ ...form, barcode: "12345" })).status, 409);
+  assert.equal((await post({ ...form, brand: " ANKA ", manufacturerCode: "a1" })).status, 409);
+  assert.equal(products.size, 1);
+  assert.equal(stored.size, 0);
 });
 
 test("validation runs before any reservation or upload", async () => {
