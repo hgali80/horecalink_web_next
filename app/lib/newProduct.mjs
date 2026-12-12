@@ -62,7 +62,13 @@ export function validateNewProduct(form, files, groups, categories, subcategorie
     item.groupKey === form.groupKey && item.categoryKey === form.categoryKey && item.key === form.subcategoryKey
   );
   if (!group || !productCodePrefix(group.key) || !category) throw new Error("Grup ve kategori seçin.");
-  if ((form.subcategoryKey || form.webPublished) && !subcategory) throw new Error("Geçerli bir alt kategori seçin.");
+  if ((form.subcategoryKey || (form.webPublished && !category.itemTypes)) && !subcategory) throw new Error("Geçerli bir alt kategori seçin.");
+  if (category.itemTypes && (form.itemTypeKey || form.webPublished) &&
+      !category.itemTypes.some(type => type.key === form.itemTypeKey)) {
+    throw new Error("Bu kategori için geçerli bir ürün türü seçin.");
+  }
+  const familyKey = String(form.productFamilyKey || "").trim();
+  if (familyKey.length > 200 || /[\u0000-\u001f]/.test(familyKey)) throw new Error("Ürün ailesi geçersiz.");
 
   const numericFields = ["vatRate", "order", "sortOrder", "packQty", "caseQty"];
   if (String(form.price ?? "").trim() || form.webPublished) numericFields.push("price");

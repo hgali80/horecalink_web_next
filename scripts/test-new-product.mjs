@@ -24,7 +24,7 @@ function harness({ failedWrite = false } = {}) {
     collection(name) {
       if (!collections.has(name)) collections.set(name, new Map());
       const records = collections.get(name);
-      const snapshot = (key) => ({ id: key, exists: records.has(key), data: () => records.get(key) });
+      const snapshot = (key) => ({ id: key, exists: records.has(key), data: () => records.get(key), get: field => records.get(key)?.[field] });
       const query = {
         where(field, op, value) {
           if (field === "slug") return { limit: () => ({ get: async () => ({
@@ -63,7 +63,7 @@ function harness({ failedWrite = false } = {}) {
   const context = {
     ...newProduct, URL, Buffer,
     FieldPath: { documentId: () => "id" }, FieldValue: { serverTimestamp: () => "now" },
-    GROUP_OPTIONS: [group], CATEGORY_OPTIONS: [category], SUBCATEGORY_OPTIONS: [sub],
+    GROUP_OPTIONS: [group], NEW_CATEGORY_OPTIONS: [category], NEW_SUBCATEGORY_OPTIONS: [sub],
     NextResponse: { json: (body, { status = 200 } = {}) => ({ body, status }) },
     authorizeAdminRequest: async () => ({ ok: true, adminDb: db, requester: { uid: "manager" } }),
     getAdminServices: () => ({ adminStorage: { bucket: () => ({
@@ -117,6 +117,19 @@ test("validation runs before any reservation or upload", async () => {
   assert.equal(products.size, 1);
   assert.equal(stored.size, 0);
   assert.equal((await get("equipment")).body.code, "100001");
+});
+
+test("equipment type and product family are preserved when an equipment product has no subcategory", () => {
+  const flatCategory = { ...category, itemTypes: [{ key: "mixer", label: "Mikser" }] };
+  const input = { ...form, subcategoryKey: "", itemTypeKey: "mixer", webPublished: true,
+    productFamilyKey: "family-demo", productFamilyTitle: "Demo" };
+  const classification = newProduct.validateNewProduct(input, [], [group], [flatCategory], []);
+  const product = newProduct.buildNewProduct(input, classification, "100001", "mixer", []);
+  assert.equal(product.subcategoryKey, "");
+  assert.equal(product.itemTypeKey, "mixer");
+  assert.equal(product.productFamilyKey, "family-demo");
+  assert.equal(product.productFamilyTitle, "Demo");
+  assert.throws(() => newProduct.validateNewProduct({ ...input, itemTypeKey: "unknown" }, [], [group], [flatCategory], []));
 });
 
 test("created files are cleaned up if product creation fails", async () => {

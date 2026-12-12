@@ -82,6 +82,8 @@ export function normalizeProductInput(raw) {
     subcategoryKey: toStr(raw.subcategoryKey || subCategory),
     group: toStr(raw.group || groupKey),
     groupKey: groupKey,
+    ...Object.fromEntries(["itemTypeKey", "productFamilyKey", "productFamilyTitle"]
+      .filter(key => Object.hasOwn(raw, key)).map(key => [key, toStr(raw[key])])),
     slug: toStr(raw.slug),
     imageBase: toStr(raw.imageBase || stock_code),
     catalogPdf: toStr(raw.catalogPdf),

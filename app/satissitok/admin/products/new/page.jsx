@@ -6,7 +6,8 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Home, Save } from "lucide-react";
 
-import { GROUP_OPTIONS, CATEGORY_OPTIONS, SUBCATEGORY_OPTIONS } from "../catalogOptions";
+import { GROUP_OPTIONS, NEW_CATEGORY_OPTIONS, NEW_SUBCATEGORY_OPTIONS } from "../catalogOptions";
+import ProductAiAssistant, { requestProductResearch } from "./ProductAiAssistant";
 import { auth } from "@/firebase";
 import { buildRussianSeo, validateNewProduct } from "@/app/lib/newProduct.mjs";
 
@@ -44,6 +45,9 @@ const INITIAL_FORM = {
   groupKey: "",
   categoryKey: "",
   subcategoryKey: "",
+  itemTypeKey: "",
+  productFamilyKey: "",
+  productFamilyTitle: "",
   slug: null,
   seoTitle: null,
   metaDescription: null,
@@ -180,13 +184,13 @@ export default function NewProductPage() {
   }, [dirty]);
 
   const selectedCategories = useMemo(
-    () => CATEGORY_OPTIONS.filter((item) => item.groupKey === form.groupKey),
+    () => NEW_CATEGORY_OPTIONS.filter((item) => item.groupKey === form.groupKey),
     [form.groupKey]
   );
 
   const selectedSubcategories = useMemo(
     () =>
-      SUBCATEGORY_OPTIONS.filter(
+      NEW_SUBCATEGORY_OPTIONS.filter(
         (item) =>
           (!form.groupKey || item.groupKey === form.groupKey) &&
           (!form.categoryKey || item.categoryKey === form.categoryKey)
@@ -199,11 +203,20 @@ export default function NewProductPage() {
   }
 
   function handleGroupChange(groupKey) {
-    setForm((current) => ({ ...current, groupKey, categoryKey: "", subcategoryKey: "" }));
+    setForm((current) => ({ ...current, groupKey, categoryKey: "", subcategoryKey: "", itemTypeKey: "" }));
   }
 
   function handleCategoryChange(categoryKey) {
-    setForm((current) => ({ ...current, categoryKey, subcategoryKey: "" }));
+    setForm((current) => ({ ...current, categoryKey, subcategoryKey: "", itemTypeKey: "" }));
+  }
+
+  const itemTypes = selectedCategories.find(item => item.key === form.categoryKey)?.itemTypes || [];
+
+  function applyDraft(values, onlyEmpty = false) {
+    setForm(current => ({
+      ...current,
+      ...Object.fromEntries(Object.entries(values).filter(([key]) => !onlyEmpty || !current[key])),
+    }));
   }
 
   function movePhoto(index, target) {
@@ -215,21 +228,26 @@ export default function NewProductPage() {
     });
   }
 
-  async function onSave() {
+  async function onSave(publish) {
     if (saving.current || navigating.current) return;
     setErr("");
     saving.current = true;
     setWorking(true);
 
     try {
-      validateNewProduct(form, photos, GROUP_OPTIONS, CATEGORY_OPTIONS, SUBCATEGORY_OPTIONS);
+      const product = { ...form, webPublished: publish };
+      validateNewProduct(product, photos, GROUP_OPTIONS, NEW_CATEGORY_OPTIONS, NEW_SUBCATEGORY_OPTIONS);
       const user = auth.currentUser;
       if (!user) throw new Error("Oturum bulunamadı. Lütfen tekrar giriş yapın.");
 
+      const { references } = await requestProductResearch(product, { referencesOnly: true });
+      const duplicate = references.find(item => item.exact);
+      if (duplicate && !window.confirm(`Olası mükerrer kayıt: ${duplicate.name_tr || duplicate.name || duplicate.sku} (${duplicate.sku}). Yeni ürün kaydedilsin mi?`)) return;
+      if (publish && !window.confirm(`Ürün web sitesinde yayımlansın mı?\n${product.name}\nFiyat: ${product.price} ₸`)) return;
       operationId.current ??= crypto.randomUUID();
       const payload = new FormData();
       payload.set("operationId", operationId.current);
-      payload.set("product", JSON.stringify(form));
+      payload.set("product", JSON.stringify(product));
       photos.forEach((file) => payload.append("photos", file));
       const response = await fetch("/api/admin/products", {
         method: "POST",
@@ -292,16 +310,22 @@ export default function NewProductPage() {
             {working ? "Ürün oluşturuluyor…" : dirty ? "Kaydedilmemiş ürün bilgileri" : ""}
             {err && <a href="#new-product-error" className="block text-red-700 underline">Kayıt hatasını göster</a>}
           </div>
-          <button type="button" onClick={onSave} disabled={working}
-            className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-white hover:bg-slate-800 disabled:opacity-50">
-            <Save size={16} /> Ürünü oluştur
-          </button>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" onClick={() => onSave(false)} disabled={working}
+              className="rounded-lg border px-3 py-2 text-sm disabled:opacity-50">Taslak Kaydet</button>
+            <button type="button" onClick={() => onSave(true)} disabled={working}
+              className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-sm text-white disabled:opacity-50">
+              <Save size={16} /> Kaydet ve Yayımla
+            </button>
+          </div>
         </div>
       </div>
 
       {err && <p id="new-product-error" role="alert" className="scroll-mt-48 rounded-lg bg-red-50 p-3 text-sm text-red-800">{err}</p>}
 
       <fieldset disabled={working} className="min-w-0 space-y-5">
+        <ProductAiAssistant form={form} setField={setField} applyDraft={applyDraft}
+          selectFamily={(productFamilyKey, productFamilyTitle) => applyDraft({ productFamilyKey, productFamilyTitle })} />
         <Section id="new-product-category" title="Katalog kategorisi">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Field label="Ürün grubu">
@@ -335,7 +359,15 @@ export default function NewProductPage() {
               </select>
             </Field>
 
-            <Field label="Alt kategori">
+            {form.groupKey === "equipment" ? (
+              <Field label="Ürün türü">
+                <select value={form.itemTypeKey} onChange={event => setField("itemTypeKey", event.target.value)}
+                  disabled={!form.categoryKey} className="w-full rounded-lg border px-3 py-2 text-sm">
+                  <option value="">Seçiniz</option>
+                  {itemTypes.map(type => <option key={type.key} value={type.key}>{type.label}</option>)}
+                </select>
+              </Field>
+            ) : <Field label="Alt kategori">
               <select
                 value={form.subcategoryKey}
                 onChange={(e) => setField("subcategoryKey", e.target.value)}
@@ -349,7 +381,7 @@ export default function NewProductPage() {
                   </option>
                 ))}
               </select>
-            </Field>
+            </Field>}
 
           </div>
           <div className="max-w-sm">
@@ -468,7 +500,6 @@ export default function NewProductPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 border rounded-xl p-4">
             {[
               ["active", "Aktif"],
-              ["webPublished", "Web’de yayınla"],
               ["isNew", "Yeni ürün"],
               ["saleEnabled", "Satışa açık"],
               ["purchaseEnabled", "Satın almaya açık"],
@@ -594,6 +625,17 @@ export default function NewProductPage() {
               </li>
             ))}
           </ul>
+        </Section>
+
+        <Section title="Kayıt önizlemesi">
+          <div className="flex flex-wrap items-center gap-4">
+            {previews[0] && <Image unoptimized width={100} height={80} src={previews[0]} alt="" className="rounded-lg object-contain" />}
+            <div className="min-w-0 break-words text-sm">
+              <p className="font-semibold">{form.name || form.name_tr || "Ürün adı girilmedi"}</p>
+              <p>{selectedCategories.find(item => item.key === form.categoryKey)?.label || "Kategori seçilmedi"}</p>
+              <p>{form.price ? form.price + " ₸" : "Fiyat girilmedi"}</p>
+            </div>
+          </div>
         </Section>
 
         <Section id="new-product-seo" title="Rusça SEO">

@@ -15,7 +15,7 @@ import { ref, getDownloadURL, listAll } from "firebase/storage";
 
 import { auth, storage } from "@/firebase";
 import { buildProductImageIndex, getStoredProductImageNames, mergeDiscoveredProductImageNames } from "@/app/lib/productImageNames.mjs";
-import { GROUP_OPTIONS, CATEGORY_OPTIONS, SUBCATEGORY_OPTIONS } from "../catalogOptions";
+import { GROUP_OPTIONS, CATEGORY_OPTIONS, SUBCATEGORY_OPTIONS, NEW_CATEGORY_OPTIONS } from "../catalogOptions";
 import {
   getProduct,
   updateProduct,
@@ -123,6 +123,9 @@ function buildInitialForm(product) {
     categoryKey: product.categoryKey ?? product.main_category ?? "",
     subcategory: product.subcategory ?? product.sub_category ?? "",
     subcategoryKey: product.subcategoryKey ?? product.sub_category ?? "",
+    itemTypeKey: product.itemTypeKey ?? "",
+    productFamilyKey: product.productFamilyKey ?? "",
+    productFamilyTitle: product.productFamilyTitle ?? "",
     main_category: product.main_category ?? product.categoryKey ?? product.category ?? "",
     sub_category: product.sub_category ?? product.subcategoryKey ?? product.subcategory ?? "",
     slug: product.slug ?? "",
@@ -506,7 +509,9 @@ function ProductEditor({ productId }) {
   const photoNames = form?.image_names || [];
   const cover = previewsByName.get(photoNames[0]);
   const published = savedForm?.active && savedForm?.webPublished;
-  const categories = CATEGORY_OPTIONS.filter((option) => option.groupKey === form?.groupKey);
+  const flatEquipment = form?.groupKey === "equipment" && !form?.subcategoryKey;
+  const categories = (flatEquipment ? NEW_CATEGORY_OPTIONS : CATEGORY_OPTIONS).filter((option) => option.groupKey === form?.groupKey);
+  const itemTypes = categories.find(option => option.key === form?.categoryKey)?.itemTypes || [];
   const subcategories = SUBCATEGORY_OPTIONS.filter((option) =>
     option.groupKey === form?.groupKey && option.categoryKey === form?.categoryKey
   );
@@ -719,6 +724,7 @@ function ProductEditor({ productId }) {
                   group: GROUP_OPTIONS.find((option) => option.key === groupKey)?.label || "",
                   category: "", categoryKey: "", main_category: "",
                   subcategory: "", subcategoryKey: "", sub_category: "",
+                  itemTypeKey: "",
                 }))} />
               <CatalogSelect label="Kategori" value={form.categoryKey} options={categories}
                 onChange={(categoryKey) => {
@@ -727,15 +733,18 @@ function ProductEditor({ productId }) {
                     ...current,
                     categoryKey, category: label, main_category: label,
                     subcategory: "", subcategoryKey: "", sub_category: "",
+                    itemTypeKey: "",
                   }));
                 }} />
+              {flatEquipment ? <CatalogSelect label="Ürün türü" value={form.itemTypeKey} options={itemTypes}
+                onChange={itemTypeKey => setForm(current => ({ ...current, itemTypeKey }))} /> :
               <CatalogSelect label="Alt kategori" value={form.subcategoryKey} options={subcategories}
                 onChange={(subcategoryKey) => {
                   const label = subcategories.find((option) => option.key === subcategoryKey)?.label || "";
                   setForm((current) => ({
                     ...current, subcategoryKey, subcategory: label, sub_category: label,
                   }));
-                }} />
+                }} />}
             </div>
           </Section>
 

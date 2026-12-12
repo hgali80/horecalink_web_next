@@ -60,6 +60,11 @@ export function getEquipmentCategory(category, type) {
     (Object.hasOwn(equipmentCategories, main) ? main : "");
 }
 
+export function getEquipmentItemTypes(category) {
+  return [...new Set([...Object.keys(legacyTypes), ...Object.keys(typeTargets)])]
+    .filter(type => getEquipmentCategory("", type) === category);
+}
+
 export function getEquipmentProductType(product) {
   const sku = String(product.sku || product.id || "").trim();
   if (COPPER_TEA_SKUS.includes(sku)) return "copper-tea-boilers";

@@ -2,7 +2,7 @@ import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { NextResponse } from "next/server";
 import { authorizeAdminRequest, getAdminServices } from "@/app/lib/server/firebaseAdmin";
 import { revalidatePublicProductPages } from "@/app/lib/server/productPageCache";
-import { GROUP_OPTIONS, CATEGORY_OPTIONS, SUBCATEGORY_OPTIONS } from "@/app/satissitok/admin/products/catalogOptions";
+import { GROUP_OPTIONS, NEW_CATEGORY_OPTIONS, NEW_SUBCATEGORY_OPTIONS } from "@/app/satissitok/admin/products/catalogOptions";
 import {
   buildNewProduct, nextProductCode, productCodePrefix, productSlug, validateNewProduct,
   PRODUCT_PHOTO_EXTENSIONS,
@@ -15,16 +15,27 @@ const EDITOR_ROLES = new Set(["admin", "super_admin"]);
 
 async function getMaxProductCode(db, prefix) {
   const field = FieldPath.documentId();
-  const range = db.collection("products").where(field, ">=", prefix + "00000")
+  const products = db.collection("products");
+  const range = products.where(field, ">=", prefix + "00000")
     .where(field, "<=", prefix + "99999").orderBy(field, "desc").select().limit(20);
-  let page = await range.get();
+  const skuMax = async (min, max) => {
+    const snapshot = await products.where("sku", ">=", min).where("sku", "<=", max)
+      .orderBy("sku", "desc").select("sku").limit(20).get();
+    const sku = snapshot.docs.map(doc => String(doc.get("sku"))).find(value => /^\d{6}$/.test(value) && value.startsWith(prefix));
+    return Number(sku || 0);
+  };
+  let [page, stringSku, numericSku] = await Promise.all([
+    range.get(), skuMax(prefix + "00000", prefix + "99999"),
+    skuMax(Number(prefix + "00000"), Number(prefix + "99999")),
+  ]);
+  const highestSku = Math.max(stringSku, numericSku);
   while (!page.empty) {
     const code = page.docs.find((doc) => /^\d{6}$/.test(doc.id));
-    if (code) return Number(code.id);
+    if (code) return Math.max(Number(code.id), highestSku);
     if (page.size < 20) break;
     page = await range.startAfter(page.docs.at(-1)).get();
   }
-  return 0;
+  return highestSku;
 }
 
 function codeCounter(db, prefix) {
@@ -146,7 +157,7 @@ export async function POST(request) {
     try {
       form = JSON.parse(raw);
       if (!form || typeof form !== "object" || Array.isArray(form)) throw new Error("Ürün bilgileri geçersiz.");
-      classification = validateNewProduct(form, files, GROUP_OPTIONS, CATEGORY_OPTIONS, SUBCATEGORY_OPTIONS);
+      classification = validateNewProduct(form, files, GROUP_OPTIONS, NEW_CATEGORY_OPTIONS, NEW_SUBCATEGORY_OPTIONS);
       photos = await Promise.all(files.map(async (file) => {
         const bytes = Buffer.from(await file.arrayBuffer());
         if (!matchesPhotoType(bytes, file.type)) throw new Error("Fotoğraf içeriği seçilen dosya türüyle eşleşmiyor.");
