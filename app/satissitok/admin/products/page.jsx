@@ -171,7 +171,7 @@ export default function AdminProductsPage() {
 
   const visibleProducts = filtered.slice(0, visibleCount);
   const hasMore = filtered.length > visibleCount;
-  const canReorder = !loading && !sortBusy && !q.trim() && statusFilter === "all";
+  const canReorder = !loading && !sortBusy;
   const originalById = useMemo(() => new Map(originalItems.map(item => [item.id, item])), [originalItems]);
   const dirtyGroups = useMemo(() => new Set(items.filter(item =>
     getProductOrderValue(item) !== getProductOrderValue(originalById.get(item.id))
@@ -480,7 +480,7 @@ export default function AdminProductsPage() {
           <div className="rounded-xl border bg-slate-50 p-4 text-sm text-slate-700">
             <p>Ekipman → Paslanmaz → Kurumsal. Her grup kendi içinde sortOrder küçükten büyüğe sıralanır.</p>
             <p className="mt-1">Satırı tutup taşıyın. Listeyi fare tekerleğiyle veya imleci ekranın üst ya da alt kenarına yaklaştırarak kaydırın. Okları ve konum numarasını da kullanabilirsiniz. Taşınan grubun sortOrder değerleri 1’den başlayarak güncellenir.</p>
-            {!canReorder && !sortBusy && <p className="mt-1 text-amber-800">Sıralamak için aramayı temizleyin ve durum filtresinde “Tüm ürünler” seçin.</p>}
+            {(q.trim() || statusFilter !== "all") && <p className="mt-1">Konum numarası, filtrede görünmeyen ürünler dahil, ürünün kendi grubundaki sırasıdır.</p>}
             {hasOrderChanges && <p role="status" className="mt-2 font-semibold text-amber-800">Kaydedilmemiş sıralama değişiklikleri var.</p>}
             <div className="mt-3 flex gap-2">
               <button type="button" onClick={saveOrderChanges} disabled={!hasOrderChanges || sortBusy || bulkBusy || Object.keys(busyMap).length > 0}

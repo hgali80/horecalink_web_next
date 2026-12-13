@@ -301,8 +301,16 @@ test('admin filters combine group, status and search across all loaded products'
   h.button('Ekipman (2)').props.onClick(); h.render();
   h.button('Aktif').props.onClick(); h.render();
   assert.deepEqual(h.productLinks(), ['Equipment active']);
-  assert.equal(h.control('a grup içi konumu').props.disabled, true);
+  h.search().props.onChange({ target: { value: 'active' } }); h.render();
+  assert.equal(h.control('a grup içi konumu').props.disabled, false);
+  h.control('a grup içi konumu').props.onBlur({ target: { value: '2' } }); h.render();
+  await h.button('Sıralamayı kaydet').props.onClick(); h.render();
+  assert.deepEqual(h.saves[0], [{ key: 'equipment', products: [
+    { id: 'b', expectedSortOrder: 20 }, { id: 'a', expectedSortOrder: 10 },
+  ] }]);
+  h.search().props.onChange({ target: { value: '' } }); h.render();
   h.button('Tum urunler').props.onClick(); h.render();
+  assert.deepEqual(h.productLinks(), ['Equipment passive', 'Equipment active']);
   h.control('Ürün grubu');
   h.button('Tümü (4)').props.onClick(); h.render();
   h.button('Paslanmaz (1)').props.onClick(); h.render();
