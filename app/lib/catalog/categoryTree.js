@@ -2,6 +2,7 @@
 
 import { institutionalCategories, plasticPackagingCategory } from "./institutionalCatalog.js";
 import { equipmentCategories } from "./equipmentCatalog.js";
+import { compareCatalogGroups } from "./groupOrder.js";
 import { categoryMap } from "../../data/categoryMap";
 import {
   getGroupLabel,
@@ -85,5 +86,5 @@ export function buildCatalogTree({ t, lang }) {
             }))
             .sort(sortByLabel),
     }))
-    .sort(sortByLabel);
+    .sort(compareCatalogGroups);
 }

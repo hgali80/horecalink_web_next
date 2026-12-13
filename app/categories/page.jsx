@@ -33,6 +33,7 @@ import {
   resolveProductCategoryKeys,
 } from "../lib/catalog/catalogLabels";
 import { compareProductsByCategoryOrder } from "../lib/catalog/productSort";
+import { CATALOG_GROUP_ORDER } from "../lib/catalog/groupOrder.js";
 
 const ITEMS_PER_PAGE = 18;
 function CategoriesContent() {
@@ -40,7 +41,7 @@ function CategoriesContent() {
   const groupFromUrl = normalizeCatalogGroupKey(searchParams.get("group"));
   const { t, lang } = useLang();
 
-  const [selectedGroup, setSelectedGroup] = useState("institutional");
+  const [selectedGroup, setSelectedGroup] = useState("equipment");
   const [selectedMainCategories, setSelectedMainCategories] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [allProducts, setAllProducts] = useState([]);
@@ -139,7 +140,7 @@ function CategoriesContent() {
     return filteredProducts.slice(start, start + ITEMS_PER_PAGE);
   }, [filteredProducts, currentPage]);
 
-  const groupKeys = Object.keys(categoryData);
+  const groupKeys = CATALOG_GROUP_ORDER;
 
   // Group icons mapping
   const groupIcons = {

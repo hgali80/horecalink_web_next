@@ -24,6 +24,7 @@ function ProductsContent() {
   const main = searchParams.get("main");
   const q = searchParams.get("q") || "";
   const [searchValue, setSearchValue] = useState(q);
+  const [sortMode, setSortMode] = useState("default");
 
   const pageTitle = useMemo(() => {
     if (subCategory) {
@@ -93,13 +94,8 @@ function ProductsContent() {
               <span className="whitespace-nowrap">{t("products.sort.label")}:</span>
               <select
                 className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm focus:outline-none focus:ring-4 focus:ring-slate-200"
-                defaultValue="default"
-                onChange={(event) => {
-                  const sortEvent = new CustomEvent("sortProducts", {
-                    detail: event.target.value,
-                  });
-                  window.dispatchEvent(sortEvent);
-                }}
+                value={sortMode}
+                onChange={(event) => setSortMode(event.target.value)}
               >
                 <option value="default">{t("products.sort.default")}</option>
                 <option value="price_asc">{t("products.sort.priceAsc")}</option>
@@ -116,6 +112,7 @@ function ProductsContent() {
         filterMainCategory={main}
         filterGroup={group}
         searchQuery={searchValue}
+        sortMode={sortMode}
         currentUserId={user?.uid}
       />
     </main>

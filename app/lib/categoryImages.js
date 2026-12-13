@@ -2,7 +2,8 @@ import { categoryData } from '../data/categoryData.js';
 import { legacyCatalogKey } from './catalog/catalogKeys.js';
 import { equipmentCategories } from "./catalog/equipmentCatalog.js";
 import { institutionalCategories } from './catalog/institutionalCatalog.js';
-export const CATEGORY_GROUPS = ['institutional', 'equipment', 'stainless-steel'];
+import { CATALOG_GROUP_ORDER } from './catalog/groupOrder.js';
+export const CATEGORY_GROUPS = CATALOG_GROUP_ORDER;
 export const CATEGORY_COLORS = { institutional: '#16a34a', equipment: '#ea580c', 'stainless-steel': '#2563eb' };
 export const categoryImageKey = (group, category) => `${group === 'equipment' ? group : legacyCatalogKey('group', group)}--${legacyCatalogKey('main', category)}`;
 export function getCategoryImageSrc(images, group, category) {

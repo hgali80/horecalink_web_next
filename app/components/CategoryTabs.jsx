@@ -5,12 +5,13 @@
 import React from "react";
 import { useLang } from "../context/LanguageContext";
 import { getGroupLabel } from "../lib/catalog/catalogLabels";
+import { compareCatalogGroups } from "../lib/catalog/groupOrder.js";
 
 const GROUPS = [
   { key: "institutional", fallback: "Temizlik & Hijyen" },
   { key: "equipment", fallback: "Mutfak Ekipmanları" },
   { key: "stainless-steel", fallback: "Paslanmaz Ekipmanlar" },
-];
+].sort(compareCatalogGroups);
 
 export default function CategoryTabs({ selectedGroup, onSelectGroup }) {
   const { t, lang } = useLang();

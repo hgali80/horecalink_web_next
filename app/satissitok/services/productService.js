@@ -122,7 +122,7 @@ function normalizeAdminProductRecord(id, raw = {}) {
     description: toStr(raw.description),
     specs: toStr(raw.specs),
     order: num(raw.order ?? raw.sortOrder, 0),
-    sortOrder: num(raw.sortOrder ?? raw.order, 0),
+    sortOrder: raw.sortOrder ?? null,
     active: bool(raw.active, true),
     webPublished: bool(raw.webPublished, false),
     whatsappPublished: bool(raw.whatsappPublished, false),
@@ -347,6 +347,19 @@ export async function listProductsAdmin() {
   return snap.docs
     .map((d) => normalizeAdminProductRecord(d.id, d.data()))
     .sort((a, b) => toStr(a.stock_code).localeCompare(toStr(b.stock_code), "tr"));
+}
+
+export async function saveProductGroupOrder(groups) {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Sıralamayı kaydetmek için oturum açın.");
+  const response = await fetch("/api/admin/products/reorder", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${await user.getIdToken()}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ groups }),
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "Sıralama kaydedilemedi.");
+  return result;
 }
 
 function getAdminStatusConstraint(statusFilter) {

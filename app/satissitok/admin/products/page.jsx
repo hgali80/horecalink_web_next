@@ -5,14 +5,22 @@ import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Home, PlusCircle, Search } from "lucide-react";
+import { ArrowLeft, ArrowUp, ArrowDown, GripVertical, Home, PlusCircle, Search } from "lucide-react";
 import {
   getProductsAdminStats,
-  listProductsAdminPage,
-  listRemainingProductsAdmin,
+  listProductsAdmin,
+  saveProductGroupOrder,
   updateProductFlags,
   updateProductsFlags,
 } from "@/app/satissitok/services/productService";
+
+import { CATALOG_GROUP_ORDER } from "@/app/lib/catalog/groupOrder";
+import {
+  compareProductsByGroupOrder, getProductGroupKey, getProductOrderValue, moveProductToPosition,
+} from "@/app/lib/catalog/productSort";
+
+const GROUP_LABELS = { equipment: "Ekipman", "stainless-steel": "Paslanmaz", institutional: "Kurumsal" };
+const GROUP_FILTERS = [{ key: "all", label: "Tümü" }, ...CATALOG_GROUP_ORDER.map(key => ({ key, label: GROUP_LABELS[key] }))];
 
 const STATUS_FILTERS = [
   { key: "all", label: "Tum urunler" },
@@ -28,12 +36,6 @@ const PRODUCTS_PAGE_SIZE = 100;
 
 function toStr(x) {
   return (x ?? "").toString();
-}
-
-function sortProductsByStockCode(products) {
-  return [...products].sort((a, b) =>
-    toStr(a.stock_code).localeCompare(toStr(b.stock_code), "tr")
-  );
 }
 
 function cleanText(value) {
@@ -82,8 +84,11 @@ export default function AdminProductsPage() {
 
   const [items, setItems] = useState([]);
   const [stats, setStats] = useState(null);
-  const [cursor, setCursor] = useState(null);
-  const [hasMore, setHasMore] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PRODUCTS_PAGE_SIZE);
+  const [groupFilter, setGroupFilter] = useState("all");
+  const [originalItems, setOriginalItems] = useState([]);
+  const [sortBusy, setSortBusy] = useState(false);
+  const [draggedId, setDraggedId] = useState(null);
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [loading, setLoading] = useState(true);
@@ -91,8 +96,6 @@ export default function AdminProductsPage() {
   const [selectedIds, setSelectedIds] = useState([]);
   const [busyMap, setBusyMap] = useState({});
   const [bulkBusy, setBulkBusy] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [loadingAll, setLoadingAll] = useState(false);
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
@@ -101,18 +104,12 @@ export default function AdminProductsPage() {
     (async () => {
       try {
         setLoading(true);
-        setLoadingAll(false);
-        setLoadingMore(false);
         setErr("");
         setSelectedIds([]);
-        const page = await listProductsAdminPage({
-          statusFilter,
-          pageSize: PRODUCTS_PAGE_SIZE,
-        });
+        const products = (await listProductsAdmin()).sort(compareProductsByGroupOrder);
         if (!alive) return;
-        setItems(page.products);
-        setCursor(page.cursor);
-        setHasMore(page.hasMore);
+        setItems(products);
+        setOriginalItems(products);
       } catch (e) {
         if (!alive) return;
         setErr(e?.message || "Urunler yuklenemedi.");
@@ -124,7 +121,7 @@ export default function AdminProductsPage() {
     return () => {
       alive = false;
     };
-  }, [statusFilter]);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -142,44 +139,11 @@ export default function AdminProductsPage() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!q.trim()) {
-      setLoadingAll(false);
-      return;
-    }
-
-    if (loading || !hasMore) return;
-
-    let alive = true;
-    const timer = window.setTimeout(async () => {
-      try {
-        setLoadingAll(true);
-        const remaining = await listRemainingProductsAdmin({
-          statusFilter,
-          cursor,
-        });
-        if (!alive) return;
-
-        setItems((current) => sortProductsByStockCode([...current, ...remaining.products]));
-        setCursor(remaining.cursor);
-        setHasMore(false);
-      } catch (error) {
-        if (alive) setErr(error?.message || "Arama için ürünler yüklenemedi.");
-      } finally {
-        if (alive) setLoadingAll(false);
-      }
-    }, 350);
-
-    return () => {
-      alive = false;
-      window.clearTimeout(timer);
-    };
-  }, [cursor, hasMore, loading, q, statusFilter]);
-
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
 
-    return items.filter((p) => {
+    return [...items].sort(compareProductsByGroupOrder).filter((p) => {
+      if (groupFilter !== "all" && getProductGroupKey(p) !== groupFilter) return false;
       if (statusFilter === "active" && p.active !== true) return false;
       if (statusFilter === "passive" && p.active !== false) return false;
       if (statusFilter === "web" && p.webPublished !== true) return false;
@@ -202,9 +166,71 @@ export default function AdminProductsPage() {
 
       return hay.includes(s);
     });
-  }, [items, q, statusFilter]);
+  }, [items, q, statusFilter, groupFilter]);
 
-  const visibleIds = useMemo(() => filtered.map((item) => item.id).filter(Boolean), [filtered]);
+  const visibleProducts = filtered.slice(0, visibleCount);
+  const hasMore = filtered.length > visibleCount;
+  const canReorder = !loading && !sortBusy && !q.trim() && statusFilter === "all";
+  const originalById = useMemo(() => new Map(originalItems.map(item => [item.id, item])), [originalItems]);
+  const dirtyGroups = useMemo(() => new Set(items.filter(item =>
+    getProductOrderValue(item) !== getProductOrderValue(originalById.get(item.id))
+  ).map(getProductGroupKey)), [items, originalById]);
+  const hasOrderChanges = dirtyGroups.size > 0;
+  const groupPositions = useMemo(() => {
+    const counts = {};
+    return new Map([...items].sort(compareProductsByGroupOrder).map(item => {
+      const group = getProductGroupKey(item);
+      counts[group] = (counts[group] || 0) + 1;
+      return [item.id, counts[group]];
+    }));
+  }, [items]);
+  const groupCounts = useMemo(() => {
+    const counts = {};
+    items.forEach(item => { const key = getProductGroupKey(item); counts[key] = (counts[key] || 0) + 1; });
+    return counts;
+  }, [items]);
+
+  function changeFilter(setter, value) {
+    setter(value);
+    setVisibleCount(PRODUCTS_PAGE_SIZE);
+    setSelectedIds([]);
+  }
+
+  function moveProduct(productId, position) {
+    if (!canReorder) return;
+    setErr("");
+    setNotice("");
+    setItems(current => moveProductToPosition(current, productId, position));
+  }
+
+  function cancelOrderChanges() {
+    setItems(current => current.map(item => ({ ...item, sortOrder: originalById.get(item.id)?.sortOrder }))
+      .sort(compareProductsByGroupOrder));
+    setErr("");
+    setNotice("");
+  }
+
+  async function saveOrderChanges() {
+    setSortBusy(true);
+    setErr("");
+    setNotice("");
+    try {
+      const groups = [...dirtyGroups].map(key => ({ key, products: items
+        .filter(item => getProductGroupKey(item) === key).sort(compareProductsByGroupOrder)
+        .map(item => ({ id: item.id, expectedSortOrder: getProductOrderValue(originalById.get(item.id)) })) }));
+      const result = await saveProductGroupOrder(groups);
+      setOriginalItems(items);
+      setNotice(result.cacheRevalidated
+        ? "Sıralama kaydedildi. Ürün ve kategori listeleri güncellendi."
+        : "Sıralama kaydedildi; kategori sayfası önbelleği yenilenemedi. Önbellek süresi dolunca yeni sıra görünecek.");
+    } catch (error) {
+      setErr(error?.message || "Sıralama kaydedilemedi. Değişiklikler ekranda korunuyor.");
+    } finally {
+      setSortBusy(false);
+    }
+  }
+
+  const visibleIds = useMemo(() => filtered.slice(0, visibleCount).map((item) => item.id).filter(Boolean), [filtered, visibleCount]);
   const selectedCount = selectedIds.length;
   const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
 
@@ -238,27 +264,6 @@ export default function AdminProductsPage() {
       setStats(await getProductsAdminStats());
     } catch (error) {
       console.error("Ürün sayaçları yenilenemedi:", error);
-    }
-  }
-
-  async function handleLoadMore() {
-    if (!hasMore || loadingMore || loadingAll) return;
-
-    setLoadingMore(true);
-    setErr("");
-    try {
-      const page = await listProductsAdminPage({
-        statusFilter,
-        pageSize: PRODUCTS_PAGE_SIZE,
-        cursor,
-      });
-      setItems((current) => sortProductsByStockCode([...current, ...page.products]));
-      setCursor(page.cursor);
-      setHasMore(page.hasMore);
-    } catch (error) {
-      setErr(error?.message || "Daha fazla ürün yüklenemedi.");
-    } finally {
-      setLoadingMore(false);
     }
   }
 
@@ -344,7 +349,8 @@ export default function AdminProductsPage() {
         <Search className="w-4 h-4 text-gray-500" />
         <input
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          disabled={hasOrderChanges || sortBusy}
+          onChange={(e) => changeFilter(setQ, e.target.value)}
           placeholder="Ara: stok kodu, isim, barkod, kategori..."
           className="w-full outline-none text-sm"
         />
@@ -365,6 +371,30 @@ export default function AdminProductsPage() {
             <SummaryCard label="Yuklenen" value={items.length} tone="slate" />
           </div>
 
+          <div className="flex flex-wrap gap-2" aria-label="Ürün grubu">
+            {GROUP_FILTERS.map(filter => (
+              <button key={filter.key} type="button" aria-pressed={groupFilter === filter.key}
+                disabled={hasOrderChanges || sortBusy}
+                onClick={() => changeFilter(setGroupFilter, filter.key)}
+                className={`rounded-full border px-4 py-2 text-sm font-semibold disabled:opacity-50 ${groupFilter === filter.key ? "bg-[#1d3246] text-white" : "bg-white text-gray-700"}`}>
+                {filter.label} ({filter.key === "all" ? items.length : groupCounts[filter.key] || 0})
+              </button>
+            ))}
+          </div>
+          <div className="rounded-xl border bg-slate-50 p-4 text-sm text-slate-700">
+            <p>Ekipman → Paslanmaz → Kurumsal. Her grup kendi içinde sortOrder küçükten büyüğe sıralanır.</p>
+            <p className="mt-1">Sürükleyin, okları kullanın veya grup içi konumu girin. Taşınan grubun sortOrder değerleri 1’den başlayarak güncellenir.</p>
+            {!canReorder && !sortBusy && <p className="mt-1 text-amber-800">Sıralamak için aramayı temizleyin ve durum filtresinde “Tüm ürünler” seçin.</p>}
+            {hasOrderChanges && <p role="status" className="mt-2 font-semibold text-amber-800">Kaydedilmemiş sıralama değişiklikleri var.</p>}
+            <div className="mt-3 flex gap-2">
+              <button type="button" onClick={saveOrderChanges} disabled={!hasOrderChanges || sortBusy || bulkBusy || Object.keys(busyMap).length > 0}
+                className="rounded-lg bg-[#1d3246] px-4 py-2 font-semibold text-white disabled:opacity-50">
+                {sortBusy ? "Kaydediliyor…" : "Sıralamayı kaydet"}
+              </button>
+              <button type="button" onClick={cancelOrderChanges} disabled={!hasOrderChanges || sortBusy}
+                className="rounded-lg border bg-white px-4 py-2 disabled:opacity-50">Vazgeç</button>
+            </div>
+          </div>
           <div className="flex flex-wrap gap-2">
             {STATUS_FILTERS.map((filter) => {
               const active = statusFilter === filter.key;
@@ -373,7 +403,8 @@ export default function AdminProductsPage() {
                 <button
                   key={filter.key}
                   type="button"
-                  onClick={() => setStatusFilter(filter.key)}
+                  disabled={hasOrderChanges || sortBusy}
+                  onClick={() => changeFilter(setStatusFilter, filter.key)}
                   className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${
                     active
                       ? "border-[#1d3246] bg-[#1d3246] text-white"
@@ -404,7 +435,7 @@ export default function AdminProductsPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedIds([])}
-                  disabled={!selectedCount || bulkBusy}
+                  disabled={!selectedCount || bulkBusy || sortBusy}
                   className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                 >
                   Seçimi temizle
@@ -412,7 +443,7 @@ export default function AdminProductsPage() {
                 <button
                   type="button"
                   onClick={() => handleBulkToggle("active", true)}
-                  disabled={!selectedCount || bulkBusy}
+                  disabled={!selectedCount || bulkBusy || sortBusy}
                   className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
                   Seçiliyi aktif yap
@@ -420,7 +451,7 @@ export default function AdminProductsPage() {
                 <button
                   type="button"
                   onClick={() => handleBulkToggle("active", false)}
-                  disabled={!selectedCount || bulkBusy}
+                  disabled={!selectedCount || bulkBusy || sortBusy}
                   className="rounded-lg bg-rose-600 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
                 >
                   Seçiliyi pasif yap
@@ -428,7 +459,7 @@ export default function AdminProductsPage() {
                 <button
                   type="button"
                   onClick={() => handleBulkToggle("webPublished", true)}
-                  disabled={!selectedCount || bulkBusy}
+                  disabled={!selectedCount || bulkBusy || sortBusy}
                   className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
                 >
                   Seçiliyi webe al
@@ -436,7 +467,7 @@ export default function AdminProductsPage() {
                 <button
                   type="button"
                   onClick={() => handleBulkToggle("webPublished", false)}
-                  disabled={!selectedCount || bulkBusy}
+                  disabled={!selectedCount || bulkBusy || sortBusy}
                   className="rounded-lg bg-amber-500 px-3 py-2 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-50"
                 >
                   Seçiliyi webden kaldır
@@ -450,13 +481,8 @@ export default function AdminProductsPage() {
       {loading ? (
         <div className="text-sm text-gray-600">Yukleniyor...</div>
       ) : (
-        <div className="overflow-hidden rounded-xl border">
-          {loadingAll ? (
-            <div className="border-b bg-blue-50 px-4 py-3 text-sm text-blue-800">
-              Eksiksiz arama için kalan ürünler yükleniyor…
-            </div>
-          ) : null}
-          <div className="grid grid-cols-[repeat(13,minmax(0,1fr))] bg-gray-50 text-xs font-semibold text-gray-700 px-3 py-2">
+        <div className="overflow-x-auto rounded-xl border"><div className="min-w-[1100px]">
+          <div className="grid grid-cols-[repeat(15,minmax(0,1fr))] bg-gray-50 text-xs font-semibold text-gray-700 px-3 py-2">
             <div className="col-span-1 flex items-center gap-2">
               <input
                 type="checkbox"
@@ -466,6 +492,7 @@ export default function AdminProductsPage() {
               />
               <span>Sec</span>
             </div>
+            <div className="col-span-2">Grup içi konum / sortOrder</div>
             <div className="col-span-1">Foto</div>
             <div className="col-span-2">Stok Kodu</div>
             <div className="col-span-3">Urun</div>
@@ -476,10 +503,20 @@ export default function AdminProductsPage() {
             <div className="col-span-1 text-right">Fiyat</div>
           </div>
 
-          {filtered.map((p) => (
+          {visibleProducts.map((p) => (
             <div
               key={p.id}
-              className="grid grid-cols-[repeat(13,minmax(0,1fr))] items-center gap-2 border-t px-3 py-2 text-sm hover:bg-gray-50"
+              onDragOver={event => {
+                const source = items.find(item => item.id === draggedId);
+                if (canReorder && source && getProductGroupKey(source) === getProductGroupKey(p)) event.preventDefault();
+              }}
+              onDrop={event => {
+                event.preventDefault();
+                const source = items.find(item => item.id === draggedId);
+                if (source && getProductGroupKey(source) === getProductGroupKey(p)) moveProduct(draggedId, groupPositions.get(p.id));
+                setDraggedId(null);
+              }}
+              className="grid grid-cols-[repeat(15,minmax(0,1fr))] items-center gap-2 border-t px-3 py-2 text-sm hover:bg-gray-50"
             >
               <div className="col-span-1">
                 <input
@@ -490,6 +527,32 @@ export default function AdminProductsPage() {
                 />
               </div>
 
+              <div className="col-span-2 flex items-center gap-1">
+                <button type="button" draggable={canReorder && CATALOG_GROUP_ORDER.includes(getProductGroupKey(p))}
+                  disabled={!canReorder || !CATALOG_GROUP_ORDER.includes(getProductGroupKey(p))}
+                  onDragStart={event => { setDraggedId(p.id); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", p.id); }}
+                  onDragEnd={() => setDraggedId(null)} aria-label={`${p.stock_code} ürününü sürükle`}
+                  className="cursor-grab p-1 disabled:cursor-default disabled:opacity-30"><GripVertical size={16} /></button>
+                <div>
+                  <input key={`${p.id}-${groupPositions.get(p.id)}-${p.sortOrder}`} type="number" min="1" max={groupCounts[getProductGroupKey(p)]} step="1"
+                    defaultValue={groupPositions.get(p.id)} disabled={!canReorder || !CATALOG_GROUP_ORDER.includes(getProductGroupKey(p))}
+                    aria-label={`${p.stock_code} grup içi konumu`}
+                    onBlur={event => {
+                      const value = Number(event.target.value);
+                      if (event.target.value && Number.isInteger(value)) moveProduct(p.id, value);
+                      event.target.value = String(groupPositions.get(p.id));
+                    }}
+                    onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") { event.currentTarget.value = String(groupPositions.get(p.id)); event.currentTarget.blur(); } }}
+                    className="w-16 rounded border px-1 py-1 disabled:bg-gray-100" />
+                  <div className="text-[10px] text-gray-500">sortOrder: {p.sortOrder ?? "—"}</div>
+                </div>
+                <div className="flex flex-col">
+                  <button type="button" aria-label={`${p.stock_code} yukarı taşı`} disabled={!canReorder || groupPositions.get(p.id) === 1 || !CATALOG_GROUP_ORDER.includes(getProductGroupKey(p))}
+                    onClick={() => moveProduct(p.id, groupPositions.get(p.id) - 1)} className="p-1 disabled:opacity-20"><ArrowUp size={13} /></button>
+                  <button type="button" aria-label={`${p.stock_code} aşağı taşı`} disabled={!canReorder || groupPositions.get(p.id) === groupCounts[getProductGroupKey(p)] || !CATALOG_GROUP_ORDER.includes(getProductGroupKey(p))}
+                    onClick={() => moveProduct(p.id, groupPositions.get(p.id) + 1)} className="p-1 disabled:opacity-20"><ArrowDown size={13} /></button>
+                </div>
+              </div>
               <div className="col-span-1">
                 <ProductThumb product={p} alt={toStr(p.name) || toStr(p.name_tr) || "Urun"} />
               </div>
@@ -507,6 +570,7 @@ export default function AdminProductsPage() {
               </div>
 
               <div className="col-span-2 text-xs text-gray-700">
+                <div className="font-semibold">{GROUP_LABELS[getProductGroupKey(p)] || "Grup belirtilmemiş"}</div>
                 {toStr(p.main_category)}
                 <div className="text-gray-500">{toStr(p.sub_category)}</div>
               </div>
@@ -517,7 +581,7 @@ export default function AdminProductsPage() {
                     type="checkbox"
                     className="h-4 w-4"
                     checked={p.webPublished === true}
-                    disabled={busyMap[p.id] || bulkBusy}
+                    disabled={busyMap[p.id] || bulkBusy || sortBusy}
                     onChange={(e) => handleSingleToggle(p.id, "webPublished", e.target.checked)}
                     aria-label={`${toStr(p.stock_code)} web durumu`}
                   />
@@ -526,11 +590,11 @@ export default function AdminProductsPage() {
 
               <div className="col-span-1 flex flex-col items-center gap-1">
                 <input type="checkbox" className="h-4 w-4" checked={p.whatsappPublished === true}
-                  disabled={busyMap[p.id] || bulkBusy}
+                  disabled={busyMap[p.id] || bulkBusy || sortBusy}
                   onChange={(e) => handleSingleToggle(p.id, "whatsappPublished", e.target.checked)}
                   title="WhatsApp yayın tercihi; başarısız işlemler Yenile ile tekrar denenebilir" aria-label={`${toStr(p.stock_code)} WhatsApp yayın tercihi`} />
                 <button type="button" className="text-xs text-blue-700 underline"
-                  disabled={busyMap[p.id] || bulkBusy}
+                  disabled={busyMap[p.id] || bulkBusy || sortBusy}
                   onClick={() => handleSingleToggle(p.id, "whatsappPublished", p.whatsappPublished === true)}>Yenile</button>
                 {p.whatsappPublished === true && p.webPublished !== true && <span className="text-xs text-amber-700">Web linki kapalı</span>}
               </div>
@@ -541,7 +605,7 @@ export default function AdminProductsPage() {
                     type="checkbox"
                     className="h-4 w-4"
                     checked={p.active === true}
-                    disabled={busyMap[p.id] || bulkBusy}
+                    disabled={busyMap[p.id] || bulkBusy || sortBusy}
                     onChange={(e) => handleSingleToggle(p.id, "active", e.target.checked)}
                     aria-label={`${toStr(p.stock_code)} aktif durumu`}
                   />
@@ -554,19 +618,19 @@ export default function AdminProductsPage() {
             </div>
           ))}
 
-          {hasMore && !q.trim() ? (
+          {hasMore ? (
             <div className="flex justify-center border-t bg-gray-50 px-4 py-4">
               <button
                 type="button"
-                onClick={handleLoadMore}
-                disabled={loadingMore || loadingAll}
+                onClick={() => setVisibleCount(count => count + PRODUCTS_PAGE_SIZE)}
                 className="rounded-lg border border-gray-300 bg-white px-5 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50"
               >
-                {loadingMore ? "Yükleniyor…" : `${PRODUCTS_PAGE_SIZE} ürün daha yükle`}
+                {`${PRODUCTS_PAGE_SIZE} ürün daha göster`}
               </button>
             </div>
           ) : null}
-        </div>
+          {!filtered.length && <p className="p-6 text-center text-sm text-gray-500">Bu filtrelere uygun ürün bulunamadı.</p>}
+        </div></div>
       )}
     </div>
   );

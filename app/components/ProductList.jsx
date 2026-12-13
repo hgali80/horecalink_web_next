@@ -8,8 +8,8 @@ import Link from "next/link";
 import { app } from "../../firebase";
 import ProductCard from "./ProductCard";
 import { groupProductFamilies } from "../lib/catalog/productFamilies";
-import { categoryMap } from "../data/categoryMap";
-import { categoryData } from "../data/categoryData";
+import { getEquipmentProductCategory } from "../lib/catalog/equipmentCatalog.js";
+import { getInstitutionalProductCategory } from "../lib/catalog/institutionalCatalog.js";
 import { useLang } from "../context/LanguageContext";
 import {
   getGroupLabel,
@@ -18,7 +18,7 @@ import {
   normalizeCatalogGroupKey,
   resolveProductCategoryKeys,
 } from "../lib/catalog/catalogLabels";
-import { compareProductsByCategoryOrder } from "../lib/catalog/productSort";
+import { compareProductsByCategoryOrder, compareProductsByGroupOrder } from "../lib/catalog/productSort";
 import { canonicalCatalogKey } from "../lib/catalog/catalogKeys";
 
 export default function ProductList({
@@ -26,6 +26,7 @@ export default function ProductList({
   filterMainCategory: rawMainCategory,
   filterGroup,
   searchQuery,
+  sortMode = "default",
 }) {
   const filterSubCategory = canonicalCatalogKey("sub", rawSubCategory);
   const filterMainCategory = canonicalCatalogKey("main", rawMainCategory);
@@ -35,18 +36,6 @@ export default function ProductList({
   const db = getFirestore(app);
   const { t, lang } = useLang();
   const normalizedFilterGroup = normalizeCatalogGroupKey(filterGroup);
-
-  const targetSubcategoryKeys = useMemo(() => {
-    if (filterSubCategory) {
-      return categoryMap[filterSubCategory] ? [filterSubCategory] : [];
-    }
-
-    if (normalizedFilterGroup && filterMainCategory) {
-      return categoryData?.[normalizedFilterGroup]?.mainCategories?.[filterMainCategory] || [];
-    }
-
-    return [];
-  }, [filterSubCategory, filterMainCategory, normalizedFilterGroup]);
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -62,47 +51,19 @@ export default function ProductList({
         const snap = await getDocs(q);
         const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
-        let nextProducts = list;
+        const nextProducts = list.filter(product => {
+          const resolved = resolveProductCategoryKeys(product);
+          if (normalizedFilterGroup && resolved.groupKey !== normalizedFilterGroup) return false;
+          if (filterSubCategory && resolved.subcategoryKey !== filterSubCategory) return false;
+          if (!filterMainCategory) return true;
+          const categoryKey = resolved.groupKey === "equipment" ? getEquipmentProductCategory(product)
+            : resolved.groupKey === "institutional" ? getInstitutionalProductCategory(product)
+              : resolved.categoryKey;
+          return categoryKey === filterMainCategory;
+        });
 
-        if (filterSubCategory) {
-          if (!targetSubcategoryKeys.length) {
-            console.warn("[ProductList] categoryMap eslesmedi:", filterSubCategory);
-            setProducts([]);
-            return;
-          }
-
-          nextProducts = list.filter((product) => {
-            const resolved = resolveProductCategoryKeys(product);
-            return resolved.subcategoryKey === filterSubCategory;
-          });
-        } else if (filterMainCategory) {
-          if (!normalizedFilterGroup) {
-            console.warn("[ProductList] main filtre var ama group yok.");
-            setProducts([]);
-            return;
-          }
-
-          if (!targetSubcategoryKeys.length) {
-            console.warn(
-              "[ProductList] main kategori icin kategori eslesmesi bulunamadi:",
-              normalizedFilterGroup,
-              filterMainCategory
-            );
-            setProducts([]);
-            return;
-          }
-
-          nextProducts = list.filter((product) => {
-            const resolved = resolveProductCategoryKeys(product);
-            return (
-              resolved.groupKey === normalizedFilterGroup &&
-              resolved.categoryKey === filterMainCategory &&
-              targetSubcategoryKeys.includes(resolved.subcategoryKey)
-            );
-          });
-        }
-
-        setProducts(nextProducts.sort(compareProductsByCategoryOrder));
+        setProducts(nextProducts.sort(filterMainCategory || filterSubCategory
+          ? compareProductsByCategoryOrder : compareProductsByGroupOrder));
       } catch (err) {
         console.error("[ProductList] Urunler yuklenirken hata:", err);
         setProducts([]);
@@ -112,13 +73,12 @@ export default function ProductList({
     };
 
     fetchProducts();
-  }, [db, filterSubCategory, filterMainCategory, normalizedFilterGroup, targetSubcategoryKeys]);
+  }, [db, filterSubCategory, filterMainCategory, normalizedFilterGroup]);
 
   const filtered = useMemo(() => {
     const q = String(searchQuery || "").trim().toLowerCase();
-    if (!q) return groupProductFamilies(products);
-
-    return groupProductFamilies(products.filter((p) => {
+    const cards = groupProductFamilies(products.filter((p) => {
+      if (!q) return true;
       const hay = [
         p.name_tr,
         p.name_ru,
@@ -141,7 +101,12 @@ export default function ProductList({
 
       return hay.includes(q);
     }));
-  }, [products, searchQuery]);
+    if (sortMode === "price_asc") cards.sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
+    if (sortMode === "price_desc") cards.sort((a, b) => Number(b.price || 0) - Number(a.price || 0));
+    if (sortMode === "name_asc") cards.sort((a, b) => String(a[`name_${lang}`] || a.name || "")
+      .localeCompare(String(b[`name_${lang}`] || b.name || ""), lang === "kz" ? "kk" : lang));
+    return cards;
+  }, [products, searchQuery, sortMode, lang]);
 
   if (loading) {
     return (

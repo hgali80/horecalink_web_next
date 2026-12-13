@@ -183,9 +183,7 @@ export function normalizeProduct(doc) {
     tags: normalizeArray(data.tags),
     searchText: cleanText(data.searchText),
     meta: normalizeObject(data.meta),
-    sortOrder: Number.isFinite(Number(data.sortOrder))
-      ? Number(data.sortOrder)
-      : 999999,
+    sortOrder: getProductOrderValue(data),
     order: getProductOrderValue(data),
     price: Number.isFinite(Number(data.price)) ? Number(data.price) : null,
     vatRate: Number.isFinite(Number(data.vatRate)) ? Number(data.vatRate) : null,

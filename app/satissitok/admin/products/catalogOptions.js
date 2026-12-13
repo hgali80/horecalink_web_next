@@ -2,6 +2,7 @@ import { categoryMap } from "@/app/data/categoryMap";
 import { COPPER_CATEGORY, COPPER_SERVING, COPPER_TEA_BOILERS } from "@/app/data/copperCatalog";
 import { getMainCategoryLabel, getSubcategoryLabel } from "@/app/lib/catalog/catalogLabels";
 import { equipmentCategories, getEquipmentCategoryLabel, getEquipmentItemTypes } from "@/app/lib/catalog/equipmentCatalog";
+import { compareCatalogGroups, getCatalogGroupRank } from "@/app/lib/catalog/groupOrder";
 
 export const GROUP_OPTIONS = Array.from(
   Object.values(categoryMap).reduce((acc, item) => {
@@ -10,7 +11,7 @@ export const GROUP_OPTIONS = Array.from(
     }
     return acc;
   }, new Map()).values()
-);
+).sort(compareCatalogGroups);
 
 export const CATEGORY_OPTIONS = Array.from(
   Object.values(categoryMap).reduce((acc, item) => {
@@ -50,5 +51,5 @@ export const NEW_CATEGORY_OPTIONS = [
       label: type === "sand-coffee-machines" ? "Kumda Kahve Makineleri" : getSubcategoryLabel({ lang: "tr", subcategoryKey: type }),
     })),
   })),
-];
+].sort((a, b) => getCatalogGroupRank(a.groupKey) - getCatalogGroupRank(b.groupKey));
 export const NEW_SUBCATEGORY_OPTIONS = SUBCATEGORY_OPTIONS.filter(item => item.groupKey !== "equipment");
