@@ -556,9 +556,9 @@ export const categoryMap = {
   },
   "griddles": {
     "groupKey": "equipment",
-    "categoryKey": "cooking-equipment",
+    "categoryKey": "fast-food-equipment",
     "groupLabel": "ekipman",
-    "categoryLabel": "pisirme-ekipmanlari",
+    "categoryLabel": "fast-food-equipment",
     "subLabel": "pleyt-izgaralar"
   },
   "grill-stands": {

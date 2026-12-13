@@ -10,13 +10,15 @@ export const categoryData = {
         "electric-ranges",
         "fryers",
         "gas-ranges",
-        "griddles",
         "hot-dog-machines",
         "hot-dog-roller-grills",
         "induction-cookers",
         "pasta-cookers",
         "salamander-grills",
         "waffle-makers"
+      ],
+      "fast-food-equipment": [
+        "griddles"
       ],
       "cookware": [
         "cooking-pots",

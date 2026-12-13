@@ -6,7 +6,9 @@ import { institutionalCategorySkus } from '../app/data/institutionalCategorySkus
 import { filterInstitutionalCatalogProducts, getInstitutionalCategory, getPlasticPackagingFamily, plasticPackagingCategory, plasticPackagingHref } from '../app/lib/catalog/institutionalCatalog.js';
 import { getCatalogCategoryStaticParams, getCatalogSubcategoryStaticParams } from '../app/lib/catalog/catalogStaticParams.js';
 import vm from 'node:vm';
-import { equipmentCategories, filterEquipmentCatalogProducts, getEquipmentCategoryLabel, getEquipmentProductType, getEquipmentFacetValues } from '../app/lib/catalog/equipmentCatalog.js';
+import { equipmentCategories, filterEquipmentCatalogProducts, getEquipmentCategoryLabel, getEquipmentItemTypes, getEquipmentProductType, getEquipmentFacetValues } from '../app/lib/catalog/equipmentCatalog.js';
+import { unstable_getResponseFromNextConfig } from 'next/experimental/testing/server.js';
+import nextConfig from '../next.config.js';
 import { categoryMap } from '../app/data/categoryMap.js';
 import { categoryData } from '../app/data/categoryData.js';
 import { catalogKeyAliases } from '../app/data/catalogKeyAliases.js';
@@ -168,5 +170,41 @@ test('equipment is flat and preserves type filters while moving old products', (
     if (groupKey !== 'equipment') continue;
     const legacyProduct = { categoryKey, subcategoryKey };
     assert.equal(categories.filter(({ category }) => filterEquipmentCatalogProducts([legacyProduct], category).length).length, 1, subcategoryKey);
+  }
+});
+
+test('griddles move to Fast Food with legacy products, labels and links', async () => {
+  const cooking = 'cooking-equipment';
+  const fastFood = 'fast-food-equipment';
+  const griddles = [
+    { categoryKey: cooking, subcategoryKey: 'griddles' },
+    { categoryKey: cooking, itemTypeKey: 'griddles' },
+    { categoryKey: cooking, taxonomy: { itemTypeKey: 'griddles' } },
+    { main_category: cooking, sub_category: 'pleyt-izgaralar' },
+  ];
+  const contactGrill = { categoryKey: cooking, subcategoryKey: 'contact-grills-and-sandwich-presses' };
+  const salamander = { categoryKey: cooking, subcategoryKey: 'salamander-grills' };
+  const products = [...griddles, contactGrill, salamander];
+  assert.deepEqual(filterEquipmentCatalogProducts(products, fastFood), [...griddles, contactGrill]);
+  assert.deepEqual(filterEquipmentCatalogProducts(products, fastFood).filter(product => getEquipmentProductType(product) === 'griddles'), griddles);
+  assert.deepEqual(filterEquipmentCatalogProducts(products, cooking), [salamander]);
+  assert.ok(getEquipmentItemTypes(fastFood).includes('griddles'));
+  assert.ok(!getEquipmentItemTypes(cooking).includes('griddles'));
+  assert.equal(categoryMap.griddles.categoryKey, fastFood);
+
+  const tr = JSON.parse(fs.readFileSync('app/locales/tr.json', 'utf8'));
+  const t = (key) => tr[key] || key;
+  assert.equal(labelsHarness().getSubcategoryLabel({ t, lang: 'tr', subcategoryKey: 'griddles' }), 'Izgaralar');
+
+  for (const path of [
+    '/catalog/equipment/cooking-equipment/griddles',
+    '/catalog/ekipman/pisirme-ekipmanlari/pleyt-izgaralar',
+    '/categories/pleyt-izgaralar',
+    '/catalog/equipment/cooking-equipment?type=griddles',
+    '/catalog/ekipman/pisirme-ekipmanlari?type=pleyt-izgaralar',
+  ]) {
+    const response = await unstable_getResponseFromNextConfig({ url: `https://example.com${path}`, nextConfig });
+    assert.equal(response.status, 301, path);
+    assert.equal(response.headers.get('location'), 'https://example.com/catalog/equipment/fast-food-equipment?type=griddles', path);
   }
 });
