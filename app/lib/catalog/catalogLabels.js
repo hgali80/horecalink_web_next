@@ -333,7 +333,8 @@ export function getMainCategoryLabel({ t, lang, categoryKey, fallback }) {
 }
 
 export function getSubcategoryLabel({ t, lang, subcategoryKey, fallback }) {
-  subcategoryKey = legacyCatalogKey("sub", canonicalCatalogKey("sub", subcategoryKey));
+  const canonicalKey = canonicalCatalogKey("sub", subcategoryKey);
+  subcategoryKey = legacyCatalogKey("sub", canonicalKey);
   const override = getOverrideLabel("sub", subcategoryKey, lang);
   if (override) return override;
 
@@ -350,7 +351,14 @@ export function getSubcategoryLabel({ t, lang, subcategoryKey, fallback }) {
     if (aliased) return aliased;
   }
 
-  const mapFallback = categoryMap[subcategoryKey]?.subLabel || "";
+  if (canonicalKey !== subcategoryKey) {
+    const translated =
+      translateKey(t, `categories.sub.${canonicalKey}`) ||
+      translateKey(t, `category.sub.${canonicalKey}`);
+    if (translated) return translated;
+  }
+
+  const mapFallback = categoryMap[canonicalKey]?.subLabel || "";
 
   return getFallbackLabel(lang, subcategoryKey, fallback || mapFallback);
 }

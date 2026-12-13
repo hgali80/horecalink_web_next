@@ -65,6 +65,20 @@ test('renamed categories retain translated labels and image storage keys', () =>
   assert.equal(`${legacyCatalogKey('group', 'stainless-steel')}--${legacyCatalogKey('main', 'worktables')}`, 'paslanmaz--tezgahlar');
 });
 
+test('dry ingredient bins use the selected language with either catalog key', () => {
+  const labels = labelsHarness();
+  const canonicalKey = 'dry-ingredient-bins';
+  for (const lang of ['tr', 'ru', 'kz', 'en']) {
+    const locale = JSON.parse(fs.readFileSync(`app/locales/${lang}.json`, 'utf8'));
+    const expected = locale[`categories.sub.${canonicalKey}`];
+    assert.ok(expected, lang);
+    const t = key => locale[key] || key;
+    for (const subcategoryKey of [canonicalKey, 'kuru-gida-saklama-arabalari']) {
+      assert.equal(labels.getSubcategoryLabel({ t, lang, subcategoryKey }), expected, lang);
+    }
+  }
+});
+
 test('Firestore catalog queries use canonical keys and retain publication guards', async () => {
   let constraints;
   const source = fs.readFileSync('app/lib/firestore/products.js', 'utf8')
