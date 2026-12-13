@@ -51,7 +51,11 @@ const polycarbonateGn = "polycarbonate-gn-containers";
 const polypropyleneGn = "polypropylene-gn-containers";
 const gnStrainers = "gn-perforated-containers";
 const gnTypes = new Set([stainlessGn, polycarbonateGn, polypropyleneGn, gnStrainers, "gn-lids"]);
-const formerCookingTypes = ["griddles", "crepe-and-pancake-machines"];
+const formerEquipmentCategories = new Map([
+  ["griddles", ["cooking-equipment"]],
+  ["crepe-and-pancake-machines", ["cooking-equipment"]],
+  ["soup-kettles", ["cooking-equipment", "hot-holding-and-serving-equipment"]],
+]);
 
 export function getEquipmentCategory(category, type) {
   const main = canonicalCatalogKey("main", category);
@@ -111,7 +115,7 @@ export function getEquipmentProductCategory(product) {
   const category = product.categoryKey || product.taxonomy?.categoryKey || product.main_category || product.category;
   const type = getEquipmentProductType(product);
   if (typeTargets[type] === copperCategory) return copperCategory;
-  if (formerCookingTypes.includes(type) || gnTypes.has(type) || type === "dry-ingredient-bins") return getEquipmentCategory(category, type);
+  if (formerEquipmentCategories.has(type) || gnTypes.has(type) || type === "dry-ingredient-bins") return getEquipmentCategory(category, type);
   if (!product.subcategoryKey && !product.taxonomy?.subcategoryKey && Object.hasOwn(equipmentCategories, category)) return category;
   return getEquipmentCategory(category, type);
 }
@@ -177,14 +181,15 @@ export function getEquipmentRedirects() {
   const groups = aliases("group", "equipment");
   const groupPattern = `:equipmentGroup(${groups.join("|")})`;
   for (const group of groups.slice(1)) redirects.set(`/catalog/${group}`, "/catalog/equipment");
+  const formerTypes = [...formerEquipmentCategories];
   for (const [main, types] of Object.entries(categoryData.equipment.mainCategories)) {
+    const linkedTypes = [...types, ...formerTypes.filter(([, categories]) => categories.includes(main)).map(([type]) => type)];
     for (const category of aliases("main", main)) {
       for (const group of groups) {
         const source = `/catalog/${group}/${category}`;
         const destination = equipmentRedirectHref(category);
         if (source !== destination) redirects.set(source, destination);
       }
-      const linkedTypes = main === "cooking-equipment" ? [...types, ...formerCookingTypes] : types;
       for (const type of linkedTypes) {
         for (const sub of aliases("sub", type)) {
           const destination = equipmentRedirectHref(category, sub);
@@ -194,12 +199,11 @@ export function getEquipmentRedirects() {
       }
     }
   }
-  const cookingPattern = `:cookingCategory(${aliases("main", "cooking-equipment").join("|")})`;
   return [
-    ...formerCookingTypes.map((type) => ({
-      source: `/catalog/${groupPattern}/${cookingPattern}`,
+    ...formerTypes.map(([type, categories]) => ({
+      source: `/catalog/${groupPattern}/:formerCategory(${categories.flatMap(category => aliases("main", category)).join("|")})`,
       has: [{ type: "query", key: "type", value: aliases("sub", type).join("|") }],
-      destination: equipmentRedirectHref("cooking-equipment", type),
+      destination: equipmentRedirectHref("", type),
       statusCode: 301,
     })),
     ...[...redirects].map(([source, destination]) => ({ source, destination, statusCode: 301 })),

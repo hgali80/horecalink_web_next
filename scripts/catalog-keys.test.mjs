@@ -253,6 +253,31 @@ test('crepe and pancake machines move to Fast Food with legacy products and link
   }
 });
 
+test('soup kettles move to Fast Food from cooking and legacy hot holding routes', async () => {
+  const type = 'soup-kettles';
+  const fastFood = 'fast-food-equipment';
+  const products = [
+    { categoryKey: 'cooking-equipment', itemTypeKey: type },
+    { categoryKey: 'hot-holding-and-serving-equipment', subcategoryKey: type },
+    { main_category: 'sicak-tutma-ve-servis-ekipmanlari', sub_category: 'corba-kazanlari' },
+  ];
+  assert.deepEqual(filterEquipmentCatalogProducts(products, fastFood), products);
+  assert.deepEqual(filterEquipmentCatalogProducts(products, 'cooking-equipment'), []);
+  assert.ok(getEquipmentItemTypes(fastFood).includes(type));
+  assert.equal(categoryMap[type].categoryKey, fastFood);
+
+  for (const path of [
+    '/catalog/equipment/cooking-equipment?type=soup-kettles',
+    '/catalog/ekipman/sicak-tutma-ve-servis-ekipmanlari?type=corba-kazanlari',
+    '/catalog/ekipman/sicak-tutma-ve-servis-ekipmanlari/corba-kazanlari',
+    '/categories/corba-kazanlari',
+  ]) {
+    const response = await unstable_getResponseFromNextConfig({ url: `https://example.com${path}`, nextConfig });
+    assert.equal(response.status, 301, path);
+    assert.equal(response.headers.get('location'), `https://example.com/catalog/equipment/${fastFood}?type=${type}`, path);
+  }
+});
+
 test('GN pans and lids group by material while inserts and dry bins stay distinct', () => {
   const products = [
     { subcategoryKey: 'stainless-steel-gn-containers', name: 'GN 1/3-65' },

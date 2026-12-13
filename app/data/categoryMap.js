@@ -1130,9 +1130,9 @@ export const categoryMap = {
   },
   "soup-kettles": {
     "groupKey": "equipment",
-    "categoryKey": "hot-holding-and-serving-equipment",
+    "categoryKey": "fast-food-equipment",
     "groupLabel": "ekipman",
-    "categoryLabel": "sicak-tutma-ve-servis-ekipmanlari",
+    "categoryLabel": "fast-food-equipment",
     "subLabel": "corba-kazanlari"
   },
   "soup-stations": {

@@ -18,7 +18,8 @@ export const categoryData = {
       ],
       "fast-food-equipment": [
         "crepe-and-pancake-machines",
-        "griddles"
+        "griddles",
+        "soup-kettles"
       ],
       "cookware": [
         "cooking-pots",
@@ -66,8 +67,7 @@ export const categoryData = {
       ],
       "hot-holding-and-serving-equipment": [
         "bain-maries",
-        "french-fry-warmers",
-        "soup-kettles"
+        "french-fry-warmers"
       ],
       "hygiene-and-sterilization-equipment": [
         "knife-sterilizers"
