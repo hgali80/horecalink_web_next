@@ -44,12 +44,6 @@ const legacyTypes = Object.fromEntries(
     types.map(type => [type, legacyTargets[category] || category])
   )
 );
-export const equipmentImageFallbacks = {
-  "fast-food-equipment": "cooking-equipment",
-  "bar-equipment": "dishwashing-and-bar-equipment",
-  "dishwashing-equipment": "dishwashing-and-bar-equipment",
-  "copper-tea-and-sand-coffee-equipment": "copper-products-and-serving-equipment",
-};
 const copperCategory = "copper-tea-and-sand-coffee-equipment";
 
 export function getEquipmentCategory(category, type) {

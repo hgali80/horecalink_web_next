@@ -91,7 +91,7 @@ export default function CategoryImagesAdmin() {
   return <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
     <Link href="/satissitok/admin" className="text-sm text-blue-700 underline">Yönetim paneline dön</Link>
     <h1 className="text-2xl font-bold">Ana Kategori Görselleri</h1>
-    <p className="rounded-xl bg-blue-50 p-4 text-sm leading-6 text-slate-700">Her kategori için bir görsel seçin, önizleyin ve Kaydet düğmesine basın. JPG, PNG veya WebP yükleyebilirsiniz. Üst sınır 10 MB ve 36 megapikseldir. Kartlar yatay 4:3 oranındadır. Önerilen boyut 1000 × 750 pikseldir. Farklı oranlardaki görsellerin kenarları kırpılabilir. Geçiş görseli bulunan kartlarda, kategoriye özel bir görsel kaydedilene kadar mevcut görsel yayınlanır.</p>
+    <p className="rounded-xl bg-blue-50 p-4 text-sm leading-6 text-slate-700">Her kategori için bir görsel seçin, önizleyin ve Kaydet düğmesine basın. JPG, PNG veya WebP yükleyebilirsiniz. Üst sınır 10 MB ve 36 megapikseldir. Kartlar yatay 4:3 oranındadır. Önerilen boyut 1000 × 750 pikseldir. Farklı oranlardaki görsellerin kenarları kırpılabilir. Her kategori yalnızca kendisine atanan görseli gösterir. Görsel atanmamış kategorilerde kategori simgesi gösterilir.</p>
     <Link href="/catalog" target="_blank" rel="noopener noreferrer" className="inline-block text-blue-700 underline">Kategori sayfasını görüntüle</Link>
     <div className="sticky top-2 z-10" aria-live="polite">
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
@@ -110,9 +110,6 @@ export default function CategoryImagesAdmin() {
             <MainCategoryImage src={drafts[id]?.src || publishedSrc} group={key} />
             <div className="space-y-3 p-4">
               <h3 className="font-semibold text-slate-800">{category.label}</h3>
-              {!drafts[id] && !savedSrc && publishedSrc && (
-                <p className="text-xs text-slate-600">Geçiş görseli yayında. Bu kategoriye özel bir görsel yükleyebilirsiniz.</p>
-              )}
               <fieldset disabled={Boolean(busy)} className="space-y-3 disabled:opacity-50">
                 <label className="block text-sm font-medium" htmlFor={id}>Görsel yükle / değiştir</label>
                 <input id={id} type="file" accept="image/jpeg,image/png,image/webp" className="block w-full text-xs" onChange={event => selectFile(event, id)} />
