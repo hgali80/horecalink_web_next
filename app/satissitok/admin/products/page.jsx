@@ -19,6 +19,24 @@ import {
   compareProductsByGroupOrder, getProductGroupKey, getProductOrderValue, moveProductToPosition,
 } from "@/app/lib/catalog/productSort";
 
+import { resolveProductCategoryKeys, getMainCategoryLabel, getSubcategoryLabel } from "@/app/lib/catalog/catalogLabels";
+import { getEquipmentProductCategory, getEquipmentProductType } from "@/app/lib/catalog/equipmentCatalog";
+import { getInstitutionalProductCategory } from "@/app/lib/catalog/institutionalCatalog";
+import { categoryMap } from "@/app/data/categoryMap";
+
+function productFilterPath(product) {
+  const { groupKey, categoryKey, subcategoryKey } = resolveProductCategoryKeys(product);
+  let main = categoryKey;
+  let sub = subcategoryKey || product.subcategoryKey || product.sub_category;
+  if (groupKey === "equipment") {
+    main = getEquipmentProductCategory(product) || main;
+    sub = subcategoryKey || getEquipmentProductType(product) || sub;
+  } else if (groupKey === "institutional") {
+    main = getInstitutionalProductCategory(product) || main;
+  }
+  return { groupKey, main, sub };
+}
+
 const GROUP_LABELS = { equipment: "Ekipman", "stainless-steel": "Paslanmaz", institutional: "Kurumsal" };
 const GROUP_FILTERS = [{ key: "all", label: "Tümü" }, ...CATALOG_GROUP_ORDER.map(key => ({ key, label: GROUP_LABELS[key] }))];
 
@@ -140,11 +158,34 @@ export default function AdminProductsPage() {
     };
   }, []);
 
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [subFilter, setSubFilter] = useState("");
+  const paths = useMemo(() => new Map(items.map(p => [p.id, productFilterPath(p)])), [items]);
+  const { categories, subcategories } = useMemo(() => {
+    const mains = new Map();
+    const subs = new Map();
+    for (const { groupKey, main, sub } of paths.values()) {
+      if (!main || (groupFilter !== "all" && groupKey !== groupFilter)) continue;
+      if (!mains.has(main)) {
+        const fallback = Object.values(categoryMap).find(entry => entry.categoryKey === main)?.categoryLabel;
+        mains.set(main, getMainCategoryLabel({ lang: "tr", categoryKey: main, fallback }));
+      }
+      if (main === categoryFilter && sub && !subs.has(sub)) {
+        subs.set(sub, getSubcategoryLabel({ lang: "tr", subcategoryKey: sub, fallback: categoryMap[sub]?.subLabel }));
+      }
+    }
+    const byLabel = (a, b) => a[1].localeCompare(b[1], "tr");
+    return { categories: [...mains].sort(byLabel), subcategories: [...subs].sort(byLabel) };
+  }, [paths, groupFilter, categoryFilter]);
+
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
 
     return [...items].sort(compareProductsByGroupOrder).filter((p) => {
-      if (groupFilter !== "all" && getProductGroupKey(p) !== groupFilter) return false;
+      const path = paths.get(p.id);
+      if (groupFilter !== "all" && path.groupKey !== groupFilter) return false;
+      if (categoryFilter && path.main !== categoryFilter) return false;
+      if (subFilter && path.sub !== subFilter) return false;
       if (statusFilter === "active" && p.active !== true) return false;
       if (statusFilter === "passive" && p.active !== false) return false;
       if (statusFilter === "web" && p.webPublished !== true) return false;
@@ -167,7 +208,7 @@ export default function AdminProductsPage() {
 
       return hay.includes(s);
     });
-  }, [items, q, statusFilter, groupFilter]);
+  }, [items, q, statusFilter, groupFilter, paths, categoryFilter, subFilter]);
 
   const visibleProducts = filtered.slice(0, visibleCount);
   const hasMore = filtered.length > visibleCount;
@@ -471,16 +512,39 @@ export default function AdminProductsPage() {
             {GROUP_FILTERS.map(filter => (
               <button key={filter.key} type="button" aria-pressed={groupFilter === filter.key}
                 disabled={hasOrderChanges || sortBusy}
-                onClick={() => changeFilter(setGroupFilter, filter.key)}
+                onClick={() => {
+                  if (filter.key === groupFilter) return;
+                  setCategoryFilter("");
+                  setSubFilter("");
+                  changeFilter(setGroupFilter, filter.key);
+                }}
                 className={`rounded-full border px-4 py-2 text-sm font-semibold disabled:opacity-50 ${groupFilter === filter.key ? "bg-[#1d3246] text-white" : "bg-white text-gray-700"}`}>
                 {filter.label} ({filter.key === "all" ? items.length : groupCounts[filter.key] || 0})
               </button>
             ))}
           </div>
+          <div className="flex flex-wrap gap-4">
+            <label className="grid gap-1 text-sm">Kategori
+              <select aria-label="Kategori" className="rounded-lg border bg-white px-3 py-2"
+                value={categoryFilter} disabled={hasOrderChanges || sortBusy}
+                onChange={event => { setSubFilter(""); changeFilter(setCategoryFilter, event.target.value); }}>
+                <option value="">Tüm kategoriler</option>
+                {categories.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
+            {subcategories.length > 0 && <label className="grid gap-1 text-sm">Alt kategori
+              <select aria-label="Alt kategori" className="rounded-lg border bg-white px-3 py-2"
+                value={subFilter} disabled={hasOrderChanges || sortBusy}
+                onChange={event => changeFilter(setSubFilter, event.target.value)}>
+                <option value="">Tüm alt kategoriler</option>
+                {subcategories.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>}
+          </div>
           <div className="rounded-xl border bg-slate-50 p-4 text-sm text-slate-700">
             <p>Ekipman → Paslanmaz → Kurumsal. Her grup kendi içinde sortOrder küçükten büyüğe sıralanır.</p>
             <p className="mt-1">Satırı tutup taşıyın. Listeyi fare tekerleğiyle veya imleci ekranın üst ya da alt kenarına yaklaştırarak kaydırın. Okları ve konum numarasını da kullanabilirsiniz. Taşınan grubun sortOrder değerleri 1’den başlayarak güncellenir.</p>
-            {(q.trim() || statusFilter !== "all") && <p className="mt-1">Konum numarası, filtrede görünmeyen ürünler dahil, ürünün kendi grubundaki sırasıdır.</p>}
+            {(categoryFilter || q.trim() || statusFilter !== "all") && <p className="mt-1">Konum numarası, filtrede görünmeyen ürünler dahil, ürünün kendi grubundaki sırasıdır.</p>}
             {hasOrderChanges && <p role="status" className="mt-2 font-semibold text-amber-800">Kaydedilmemiş sıralama değişiklikleri var.</p>}
             <div className="mt-3 flex gap-2">
               <button type="button" onClick={saveOrderChanges} disabled={!hasOrderChanges || sortBusy || bulkBusy || Object.keys(busyMap).length > 0}

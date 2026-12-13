@@ -356,3 +356,23 @@ test('admin pagination updates visible selections and cross-group drops do nothi
   h.drag('0', '2'); h.render();
   assert.deepEqual(h.productLinks().slice(0, 3), ['Product 1', 'Product 2', 'Product 0']);
 });
+
+test('category and subcategory selections narrow the list and reset when their parent changes', async () => {
+  const h = adminHarness([
+    row('f', 'equipment', 2, { name: 'Fryer', categoryKey: 'cooking-equipment', itemTypeKey: 'fryers' }),
+    row('g', 'equipment', 1, { name: 'Range', categoryKey: 'cooking-equipment', itemTypeKey: 'gas-ranges' }),
+    row('s', 'stainless-steel', 1, { name: 'Table', categoryKey: 'worktables' }),
+  ]);
+  await h.ready();
+  const choose = (label, value) => { h.control(label).props.onChange({ target: { value } }); h.render(); };
+  choose('Kategori', 'cooking-equipment');
+  assert.deepEqual(h.productLinks(), ['Range', 'Fryer']);
+  choose('Alt kategori', 'fryers');
+  assert.deepEqual(h.productLinks(), ['Fryer']);
+  choose('Kategori', 'worktables');
+  assert.deepEqual(h.productLinks(), ['Table']);
+  assert.throws(() => h.control('Alt kategori'));
+  h.button('Ekipman (2)').props.onClick(); h.render();
+  assert.equal(h.control('Kategori').props.value, '');
+  assert.deepEqual(h.productLinks(), ['Range', 'Fryer']);
+});
