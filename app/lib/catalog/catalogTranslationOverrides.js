@@ -34,6 +34,30 @@ export const categoryTranslationOverrides = {
     },
   },
   sub: {
+    "paslanmaz-gn-kaplar": {
+      tr: "Paslanmaz Çelik GN Küvetler ve Kapakları",
+      ru: "Гастроёмкости и крышки из нержавеющей стали",
+      kz: "Тот баспайтын болаттан жасалған GN ыдыстар мен қақпақтар",
+      en: "Stainless Steel GN Pans and Lids",
+    },
+    "polypropylene-gn-containers": {
+      tr: "Polipropilen GN Küvetler ve Kapakları",
+      ru: "Полипропиленовые гастроёмкости и крышки",
+      kz: "Полипропиленнен жасалған GN ыдыстар мен қақпақтар",
+      en: "Polypropylene GN Pans and Lids",
+    },
+    "polikarbon-gn-kaplar": {
+      tr: "Polikarbon GN Küvetler ve Kapakları",
+      ru: "Поликарбонатные гастроёмкости и крышки",
+      kz: "Поликарбонаттан жасалған GN ыдыстар мен қақпақтар",
+      en: "Polycarbonate GN Pans and Lids",
+    },
+    "gn-suzgec-kaplari": {
+      tr: "GN Küvet Süzgeçleri",
+      ru: "Вставки-сита для гастроёмкостей",
+      kz: "GN ыдыстарына арналған сүзгі салмалары",
+      en: "GN Pan Strainer Inserts",
+    },
     "bakir-sunum-urunleri": { tr: "Bakır sunum ürünleri" },
     "bakir-cay-kazanlari": {
       tr: "Bakır çay kazanları",

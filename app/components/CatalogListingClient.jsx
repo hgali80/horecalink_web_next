@@ -26,7 +26,7 @@ import { getCatalogProducts } from "../lib/firestore/products";
 import { useLang } from "../context/LanguageContext";
 import { getSubcategoryLabel, normalizeCatalogGroupKey } from "../lib/catalog/catalogLabels";
 import { compareProductsByCategoryOrder } from "../lib/catalog/productSort";
-import { equipmentFacetLabels, getEquipmentFacetValues, getEquipmentProductType } from "../lib/catalog/equipmentCatalog.js";
+import { equipmentFacetLabels, getEquipmentFacetKeys, getEquipmentFacetValues, getEquipmentProductType, matchesEquipmentProductType } from "../lib/catalog/equipmentCatalog.js";
 import { normalizeCatalogPath } from "../lib/catalog/catalogKeys";
 
 const PAGE_SIZE = 12;
@@ -163,9 +163,9 @@ export default function CatalogListingClient({
   const family = packagingCatalog ? packagingFamilies.find(({ slug }) => slug === searchParams.get("family")) : undefined;
   const equipmentCatalog = normalizedGroup === "equipment" && Boolean(category);
   const itemType = equipmentCatalog ? searchParams.get("type") || "" : "";
-  const facets = useMemo(() => equipmentCatalog ? Object.keys(equipmentFacetLabels).map(key => ({
+  const facets = useMemo(() => equipmentCatalog ? getEquipmentFacetKeys(category).map(key => ({
     key, selected: searchParams.get(key) || "",
-  })) : [], [equipmentCatalog, searchParams]);
+  })) : [], [category, equipmentCatalog, searchParams]);
   const equipmentTypes = useMemo(() => equipmentCatalog
     ? [...new Set(products.map(getEquipmentProductType).filter(Boolean))].map(key => ({
         key, label: key === "sand-coffee-machines"
@@ -175,7 +175,7 @@ export default function CatalogListingClient({
     : [], [equipmentCatalog, lang, products, t]);
   const equipmentFacets = useMemo(() => {
     if (!equipmentCatalog) return [];
-    const candidates = products.filter(product => !itemType || getEquipmentProductType(product) === itemType);
+    const candidates = products.filter(product => !itemType || matchesEquipmentProductType(product, itemType));
     return facets.map(facet => ({ ...facet, options: [...new Set(candidates.flatMap(product => getEquipmentFacetValues(product, facet.key)))].sort() }))
       .filter(facet => facet.selected || facet.options.length > 1);
   }, [equipmentCatalog, facets, itemType, products]);
@@ -221,7 +221,7 @@ export default function CatalogListingClient({
     const normalizedQuery = normalizeText(searchValue);
 
     const next = products.filter((product) => {
-      if (itemType && getEquipmentProductType(product) !== itemType) return false;
+      if (itemType && !matchesEquipmentProductType(product, itemType)) return false;
       if (facets.some(({ key, selected }) => selected && !getEquipmentFacetValues(product, key).includes(selected))) return false;
       if (family && getPlasticPackagingFamily(product) !== family.slug) return false;
       if (brandValue && getBrandLabel(product) !== brandValue) return false;

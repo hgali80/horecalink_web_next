@@ -61,6 +61,7 @@ export const categoryData = {
         "gn-lids",
         "gn-perforated-containers",
         "polycarbonate-gn-containers",
+        "polypropylene-gn-containers",
         "stainless-steel-gn-containers"
       ],
       "hot-holding-and-serving-equipment": [

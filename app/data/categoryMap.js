@@ -904,6 +904,13 @@ export const categoryMap = {
     "categoryLabel": "gn-kaplar-ve-saklama-ekipmanlari",
     "subLabel": "polikarbon-gn-kaplar"
   },
+  "polypropylene-gn-containers": {
+    "groupKey": "equipment",
+    "categoryKey": "gn-containers-and-storage-equipment",
+    "groupLabel": "ekipman",
+    "categoryLabel": "gn-kaplar-ve-saklama-ekipmanlari",
+    "subLabel": "Polipropilen GN Küvetler ve Kapakları"
+  },
   "polyethylene-top-worktables": {
     "groupKey": "stainless-steel",
     "categoryKey": "worktables",

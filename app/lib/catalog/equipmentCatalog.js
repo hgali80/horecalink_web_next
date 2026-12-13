@@ -45,6 +45,12 @@ const legacyTypes = Object.fromEntries(
   )
 );
 const copperCategory = "copper-tea-and-sand-coffee-equipment";
+export const gnStorageCategory = "gn-containers-and-storage-equipment";
+const stainlessGn = "stainless-steel-gn-containers";
+const polycarbonateGn = "polycarbonate-gn-containers";
+const polypropyleneGn = "polypropylene-gn-containers";
+const gnStrainers = "gn-perforated-containers";
+const gnTypes = new Set([stainlessGn, polycarbonateGn, polypropyleneGn, gnStrainers, "gn-lids"]);
 
 export function getEquipmentCategory(category, type) {
   const main = canonicalCatalogKey("main", category);
@@ -59,22 +65,52 @@ export function getEquipmentItemTypes(category) {
     .filter(type => getEquipmentCategory("", type) === category);
 }
 
+function getStoredEquipmentType(product) {
+  return canonicalCatalogKey("sub", product.itemTypeKey || product.taxonomy?.itemTypeKey || product.subcategoryKey || product.taxonomy?.subcategoryKey || product.sub_category || product.subcategory);
+}
+
+function getGnProductText(product) {
+  return [product.name, product.name_tr, product.manufacturerCode, product.slug].join(" ");
+}
+
+function getGnMaterialType(product) {
+  const text = [product.material, getGnProductText(product), product.specs, product.description].join(" ");
+  if (/polypropylene|poliprop[iı]len|полипропилен|\bgnpp/i.test(text)) return polypropyleneGn;
+  if (/polycarbonate|polikarbon|поликарбонат|\bgnp[ls][-\d]/i.test(text)) return polycarbonateGn;
+  if (/stainless|paslanmaz|нержаве|aisi[ -]?30[4-6]/i.test(text)) return stainlessGn;
+  return "";
+}
+
 export function getEquipmentProductType(product) {
   const sku = String(product.sku || product.id || "").trim();
   if (COPPER_TEA_SKUS.includes(sku)) return "copper-tea-boilers";
   if (sku === "101810") return "sand-coffee-machines";
-  const type = canonicalCatalogKey("sub", product.itemTypeKey || product.taxonomy?.itemTypeKey || product.subcategoryKey || product.taxonomy?.subcategoryKey || product.sub_category || product.subcategory);
+  const type = getStoredEquipmentType(product);
+  if (type === gnStrainers) return type;
+  if (gnTypes.has(type) || /^gastronorm kaplar[ıi]$/i.test(type)) {
+    if (/süzgeç|strainer|дуршлаг|\bgn(?:pp|p)s[-\d]/iu.test(getGnProductText(product))) return gnStrainers;
+    return getGnMaterialType(product) || type;
+  }
   if (/kumda\s+kahve|(?:кофе|кофеварка)\s+на\s+песке|sand\s+coffee/iu.test(
     [product.name, product.name_tr, product.slug?.replaceAll("-", " ")].join(" ")
   )) return "sand-coffee-machines";
   return type;
 }
 
+export function matchesEquipmentProductType(product, type) {
+  const selected = canonicalCatalogKey("sub", type);
+  if (selected === "gn-lids") {
+    return getStoredEquipmentType(product) === selected ||
+      (gnTypes.has(getEquipmentProductType(product)) && /kapak|\blid\b|крышк|\bgn(?:pp|p)l[-\d]/iu.test(getGnProductText(product)));
+  }
+  return getEquipmentProductType(product) === selected;
+}
+
 export function getEquipmentProductCategory(product) {
   const category = product.categoryKey || product.taxonomy?.categoryKey || product.main_category || product.category;
   const type = getEquipmentProductType(product);
   if (typeTargets[type] === copperCategory) return copperCategory;
-  if (type === "griddles") return getEquipmentCategory(category, type);
+  if (type === "griddles" || gnTypes.has(type) || type === "dry-ingredient-bins") return getEquipmentCategory(category, type);
   if (!product.subcategoryKey && !product.taxonomy?.subcategoryKey && Object.hasOwn(equipmentCategories, category)) return category;
   return getEquipmentCategory(category, type);
 }
@@ -89,9 +125,30 @@ export const equipmentFacetLabels = {
   dimensions: { tr: "Ölçüler", ru: "Размеры", kz: "Өлшемдер", en: "Dimensions" },
   fuelType: { tr: "Enerji türü", ru: "Тип питания", kz: "Қуат көзі", en: "Energy source" },
   application: { tr: "Kullanım alanı", ru: "Назначение", kz: "Қолданылуы", en: "Application" },
+  gnSize: { tr: "GN Ölçüsü", ru: "Размер GN", kz: "GN өлшемі", en: "GN Size" },
+  depth: { tr: "Derinlik", ru: "Глубина", kz: "Тереңдігі", en: "Depth" },
+  material: { tr: "Malzeme", ru: "Материал", kz: "Материал", en: "Material" },
 };
 
+export function getEquipmentFacetKeys(category) {
+  const keys = Object.keys(equipmentFacetLabels);
+  return category === gnStorageCategory ? keys : keys.filter(key => !["gnSize", "depth", "material"].includes(key));
+}
+
 export function getEquipmentFacetValues(product, key) {
+  if (key === "gnSize" || key === "depth") {
+    const gn = String(product.gnSize || "").match(/\b(?:GN\s*)?(\d\s*\/\s*\d)(?:\s*-\s*(\d{2,3}))?\b/i) ||
+      getGnProductText(product).match(/\bGN[\s-]*(\d\s*[/\-]\s*\d)(?:\s*-\s*(\d{2,3}))?\b/i);
+    if (key === "gnSize") return gn ? [`GN ${gn[1].replace(/\s/g, "").replace("-", "/")}`] : [];
+    const depth = String(product.depth || "").trim() || gn?.[2];
+    return depth ? [/^\d+$/.test(depth) ? `${depth} mm` : depth] : [];
+  }
+  if (key === "material") {
+    const material = getGnMaterialType(product);
+    if (material === polypropyleneGn) return ["PP"];
+    if (material === polycarbonateGn) return ["PC"];
+    if (material === stainlessGn) return ["Inox"];
+  }
   const value = key === "application" ? product.applicationKeys ?? product.taxonomy?.applicationKeys : product[key];
   const values = key === "application" && typeof value === "string" ? value.split(/[,;\n]+/) : [value].flat();
   return values.map(item => String(item ?? "").trim()).filter(Boolean);

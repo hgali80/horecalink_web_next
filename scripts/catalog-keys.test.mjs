@@ -6,7 +6,7 @@ import { institutionalCategorySkus } from '../app/data/institutionalCategorySkus
 import { filterInstitutionalCatalogProducts, getInstitutionalCategory, getPlasticPackagingFamily, plasticPackagingCategory, plasticPackagingHref } from '../app/lib/catalog/institutionalCatalog.js';
 import { getCatalogCategoryStaticParams, getCatalogSubcategoryStaticParams } from '../app/lib/catalog/catalogStaticParams.js';
 import vm from 'node:vm';
-import { equipmentCategories, filterEquipmentCatalogProducts, getEquipmentCategoryLabel, getEquipmentItemTypes, getEquipmentProductType, getEquipmentFacetValues } from '../app/lib/catalog/equipmentCatalog.js';
+import { equipmentCategories, filterEquipmentCatalogProducts, getEquipmentCategoryLabel, getEquipmentItemTypes, getEquipmentProductType, getEquipmentFacetKeys, getEquipmentFacetValues, gnStorageCategory, matchesEquipmentProductType } from '../app/lib/catalog/equipmentCatalog.js';
 import { unstable_getResponseFromNextConfig } from 'next/experimental/testing/server.js';
 import nextConfig from '../next.config.js';
 import { categoryMap } from '../app/data/categoryMap.js';
@@ -207,4 +207,33 @@ test('griddles move to Fast Food with legacy products, labels and links', async 
     assert.equal(response.status, 301, path);
     assert.equal(response.headers.get('location'), 'https://example.com/catalog/equipment/fast-food-equipment?type=griddles', path);
   }
+});
+
+test('GN pans and lids group by material while inserts and dry bins stay distinct', () => {
+  const products = [
+    { subcategoryKey: 'stainless-steel-gn-containers', name: 'GN 1/3-65' },
+    { subcategoryKey: 'gn-lids', name: 'КРЫШКА ДЛЯ ГАСТРОЕМКОСТЬ GN 1/3', specs: 'Материал: Нержавеющая сталь' },
+    { subcategoryKey: 'polycarbonate-gn-containers', name: 'ГАСТРОЕМКОСТЬ GN 1/3-100 GNPP-13100' },
+    { sub_category: 'Gastronorm Kapları', name: 'КРЫШКА ДЛЯ ГАСТРОЕМКОСТЬ GN 1/3 GNPPL-13' },
+    { sub_category: 'Gastronorm Kapları', name: 'ДУРШЛАГ ДЛЯ ГАСТРОЕМКОСТЬ GN 1/2 GNPPS-12' },
+    { subcategoryKey: 'gn-suzgec-kaplari', material: 'Polikarbon', name: 'GN 1/3 Süzgeç' },
+    { subcategoryKey: 'gn-lids', material: 'Polycarbonate', name: 'GN 1/3 Lid' },
+    { categoryKey: 'storage-and-transport', itemTypeKey: 'dry-ingredient-bins', capacity: '80 L' },
+  ];
+  assert.deepEqual(filterEquipmentCatalogProducts(products, gnStorageCategory), products);
+  assert.deepEqual(products.map(getEquipmentProductType), [
+    'stainless-steel-gn-containers', 'stainless-steel-gn-containers',
+    'polypropylene-gn-containers', 'polypropylene-gn-containers',
+    'gn-perforated-containers', 'gn-perforated-containers',
+    'polycarbonate-gn-containers', 'dry-ingredient-bins',
+  ]);
+  assert.deepEqual(products.filter(product => matchesEquipmentProductType(product, 'gn-kapaklari')), [products[1], products[3], products[6]]);
+  assert.deepEqual(getEquipmentFacetValues(products[2], 'gnSize'), ['GN 1/3']);
+  assert.deepEqual(getEquipmentFacetValues(products[2], 'depth'), ['100 mm']);
+  assert.deepEqual(getEquipmentFacetValues(products[4], 'gnSize'), ['GN 1/2']);
+  assert.deepEqual(getEquipmentFacetValues(products[5], 'material'), ['PC']);
+  assert.deepEqual(getEquipmentFacetValues(products[7], 'capacity'), ['80 L']);
+  assert.ok(getEquipmentFacetKeys(gnStorageCategory).includes('gnSize'));
+  assert.ok(!getEquipmentFacetKeys('cooking-equipment').includes('gnSize'));
+  assert.equal(labelsHarness().getSubcategoryLabel({ lang: 'tr', subcategoryKey: 'gn-perforated-containers' }), 'GN Küvet Süzgeçleri');
 });
