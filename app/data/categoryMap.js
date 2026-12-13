@@ -45,9 +45,9 @@ export const categoryMap = {
   },
   "bain-maries": {
     "groupKey": "equipment",
-    "categoryKey": "hot-holding-and-serving-equipment",
+    "categoryKey": "fast-food-equipment",
     "groupLabel": "ekipman",
-    "categoryLabel": "sicak-tutma-ve-servis-ekipmanlari",
+    "categoryLabel": "fast-food-equipment",
     "subLabel": "marmitler"
   },
   "baking-paper": {
@@ -325,9 +325,9 @@ export const categoryMap = {
   },
   "doner-kebab-machines": {
     "groupKey": "equipment",
-    "categoryKey": "cooking-equipment",
+    "categoryKey": "fast-food-equipment",
     "groupLabel": "ekipman",
-    "categoryLabel": "pisirme-ekipmanlari",
+    "categoryLabel": "fast-food-equipment",
     "subLabel": "doner-ocaklari"
   },
   "doner-knives": {
@@ -465,9 +465,9 @@ export const categoryMap = {
   },
   "fryers": {
     "groupKey": "equipment",
-    "categoryKey": "cooking-equipment",
+    "categoryKey": "fast-food-equipment",
     "groupLabel": "ekipman",
-    "categoryLabel": "pisirme-ekipmanlari",
+    "categoryLabel": "fast-food-equipment",
     "subLabel": "fritozler"
   },
   "frying-pans": {
@@ -1305,9 +1305,9 @@ export const categoryMap = {
   },
   "waffle-makers": {
     "groupKey": "equipment",
-    "categoryKey": "cooking-equipment",
+    "categoryKey": "fast-food-equipment",
     "groupLabel": "ekipman",
-    "categoryLabel": "pisirme-ekipmanlari",
+    "categoryLabel": "fast-food-equipment",
     "subLabel": "waffle-makineleri"
   },
   "wall-cabinets-with-doors": {

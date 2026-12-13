@@ -5,21 +5,22 @@ export const categoryData = {
     "mainCategories": {
       "cooking-equipment": [
         "contact-grills-and-sandwich-presses",
-        "doner-kebab-machines",
         "electric-ranges",
-        "fryers",
         "gas-ranges",
         "hot-dog-machines",
         "hot-dog-roller-grills",
         "induction-cookers",
         "pasta-cookers",
-        "salamander-grills",
-        "waffle-makers"
+        "salamander-grills"
       ],
       "fast-food-equipment": [
+        "bain-maries",
         "crepe-and-pancake-machines",
+        "doner-kebab-machines",
+        "fryers",
         "griddles",
-        "soup-kettles"
+        "soup-kettles",
+        "waffle-makers"
       ],
       "cookware": [
         "cooking-pots",
@@ -66,7 +67,6 @@ export const categoryData = {
         "stainless-steel-gn-containers"
       ],
       "hot-holding-and-serving-equipment": [
-        "bain-maries",
         "french-fry-warmers"
       ],
       "hygiene-and-sterilization-equipment": [

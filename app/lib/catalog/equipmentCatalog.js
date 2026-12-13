@@ -52,9 +52,13 @@ const polypropyleneGn = "polypropylene-gn-containers";
 const gnStrainers = "gn-perforated-containers";
 const gnTypes = new Set([stainlessGn, polycarbonateGn, polypropyleneGn, gnStrainers, "gn-lids"]);
 const formerEquipmentCategories = new Map([
+  ["bain-maries", ["cooking-equipment", "hot-holding-and-serving-equipment"]],
+  ["doner-kebab-machines", ["cooking-equipment"]],
+  ["fryers", ["cooking-equipment"]],
   ["griddles", ["cooking-equipment"]],
   ["crepe-and-pancake-machines", ["cooking-equipment"]],
   ["soup-kettles", ["cooking-equipment", "hot-holding-and-serving-equipment"]],
+  ["waffle-makers", ["cooking-equipment"]],
 ]);
 
 export function getEquipmentCategory(category, type) {

@@ -174,8 +174,8 @@ test('equipment is flat and preserves type filters while moving old products', (
   ];
   const copper = 'copper-tea-and-sand-coffee-equipment';
   assert.deepEqual(filterEquipmentCatalogProducts(items, copper), items.slice(0, 2));
-  assert.deepEqual(filterEquipmentCatalogProducts(items, 'fast-food-equipment'), [items[2]]);
-  assert.deepEqual(filterEquipmentCatalogProducts(items, 'cooking-equipment'), [items[3]]);
+  assert.deepEqual(filterEquipmentCatalogProducts(items, 'fast-food-equipment'), items.slice(2));
+  assert.deepEqual(filterEquipmentCatalogProducts(items, 'cooking-equipment'), []);
   assert.equal(getEquipmentProductType(items[0]), 'copper-tea-boilers');
   assert.equal(getEquipmentProductType(items[1]), 'sand-coffee-machines');
   assert.deepEqual(getEquipmentFacetValues(items[2], 'application'), ['snack-bar', 'buffet']);
