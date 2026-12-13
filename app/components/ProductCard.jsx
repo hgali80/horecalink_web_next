@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { List } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useLang } from "../context/LanguageContext";
@@ -102,7 +103,7 @@ export default function ProductCard({ product, variant = "default" }) {
 
   const href = getProductHref(product);
   const title = isFamily ? product.familyTitle : getProductName(product);
-  const description = isFamily ? `${labels.variants}: ${product.familyVariantCount}` : getProductDescription(product);
+  const description = getProductDescription(product);
   const code = cleanText(product?.sku) || getProductCode(product);
   const dimensions = !isFamily && isStainlessProduct(product)
     ? cleanText(product?.dimensions)
@@ -152,65 +153,70 @@ export default function ProductCard({ product, variant = "default" }) {
         className="absolute inset-0 z-10 rounded-[inherit] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-[#003366]"
       />
       <div className="relative block bg-[#f5f7f9]">
-        <div className={`relative w-full overflow-hidden ${isFamily ? "aspect-[4/3]" : "aspect-[4/3.45]"}`}>
+        <div className="relative aspect-square w-full overflow-hidden">
           <Image
             src={displayImageUrl}
             alt={title}
             fill
             unoptimized
             onError={() => setImageError(true)}
-            className="object-contain p-3 transition-transform duration-500 group-hover:scale-105 sm:p-5"
+            className="object-contain"
           />
         </div>
       </div>
 
-      <div className={`flex flex-1 flex-col p-3 ${isFamily ? "sm:p-4" : "sm:px-6 sm:pb-6 sm:pt-5"}`}>
+      <div className="flex flex-1 flex-col p-3 sm:px-6 sm:pb-6 sm:pt-5">
         <div className="mb-2"><ProductionBadge product={product} /></div>
         <div className="mb-2 truncate text-[11px] font-semibold text-slate-600 sm:text-xs">
-          SKU: {code || "-"}
+          {isFamily ? `${labels.variants}: ${product.familyVariantCount}` : `SKU: ${code || "-"}`}
+          {dimensions && ` · ${dimensions}`}
         </div>
 
-        <h3 className={`line-clamp-2 text-[14px] font-semibold tracking-[-0.03em] text-[#12263a] ${isFamily ? "min-h-10 leading-5 sm:text-base" : "min-h-[44px] leading-[1.15] sm:min-h-[64px] sm:text-[18px] sm:tracking-[-0.04em]"}`}>
+        <h3 className="line-clamp-2 h-10 text-[14px] font-semibold leading-5 tracking-[-0.03em] text-[#12263a] sm:h-12 sm:text-[18px] sm:leading-6">
           {title}
         </h3>
 
-        {dimensions ? (
-          <p className="mt-1 truncate text-[10px] leading-4 text-slate-400 sm:text-[12px] sm:leading-5">
-            {dimensions}
-          </p>
-        ) : null}
+        <p className="mt-2 line-clamp-2 h-10 text-xs leading-5 text-slate-500 sm:mt-3 sm:h-12 sm:text-sm sm:leading-6">
+          {description}
+        </p>
 
-        {description ? (
-          <p className={isFamily ? "mt-1 text-xs leading-5 text-slate-500 sm:text-sm" : "mt-2 line-clamp-2 min-h-[36px] text-[12px] leading-5 text-slate-500 sm:mt-3 sm:min-h-[48px] sm:text-[14px] sm:leading-6"}>
-            {description}
-          </p>
-        ) : (
-          <div className="mt-2 min-h-[36px] sm:mt-3 sm:min-h-[48px]" />
-        )}
+        <div className="mt-auto pt-4 sm:pt-7">
+          <div className="flex min-h-7 flex-wrap items-baseline gap-x-1 text-[#12263a] sm:min-h-8">
+            {isFamily ? (
+              <span className="text-[17px] font-extrabold sm:text-[22px]">{TENGE_SYMBOL}</span>
+            ) : formattedPrice ? (
+              <>
+                <span className="text-[17px] font-extrabold tracking-[-0.03em] sm:text-[22px] sm:tracking-[-0.04em]">
+                  {formattedPrice}
+                </span>
+                <span className="text-[12px] font-bold sm:text-[14px]">
+                  {TENGE_SYMBOL}
+                </span>
+                <span className="text-[11px] text-slate-500 sm:text-[13px]">
+                  / {unit}
+                </span>
+              </>
+            ) : (
+              <div className="text-[12px] font-semibold text-slate-500 sm:text-[14px]">
+                {t("productcard.noPrice")}
+              </div>
+            )}
+          </div>
+        </div>
 
-        {!isFamily && <div className="mt-4 sm:mt-7">
-          {formattedPrice ? (
-            <div className="flex flex-wrap items-end gap-x-1 gap-y-0.5 text-[#12263a]">
-              <span className="text-[17px] font-extrabold tracking-[-0.03em] sm:text-[22px] sm:tracking-[-0.04em]">
-                {formattedPrice}
-              </span>
-              <span className="pb-[2px] text-[12px] font-bold sm:pb-[3px] sm:text-[14px]">
-                {TENGE_SYMBOL}
-              </span>
-              <span className="pb-[2px] text-[11px] text-slate-500 sm:pb-[3px] sm:text-[13px]">
-                / {unit}
-              </span>
-            </div>
-          ) : (
-            <div className="text-[12px] font-semibold text-slate-500 sm:text-[14px]">
-              {isFamily ? labels.choose : t("productcard.noPrice")}
-            </div>
-          )}
-        </div>}
-
-        <div className={`flex items-center justify-end border-t border-slate-100 ${isFamily ? "mt-3 pt-3" : "mt-4 pt-3 sm:mt-6 sm:pt-5"}`}>
+        <div className="mt-4 flex items-end justify-end border-t border-slate-100 pt-3 sm:mt-6 sm:pt-5">
           <div className="relative z-20">
-            {isFamily ? <Link href={`${href}#series-variants`} className="inline-block rounded-xl bg-[#1d3246] px-4 py-2 text-sm font-semibold text-white">{labels.choose}</Link> : <ProductQuoteActions product={product} variant="compact" />}
+            {isFamily ? (
+              <Link
+                href={`${href}#series-variants`}
+                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#1d3246] px-2.5 py-2 text-[10px] font-extrabold uppercase tracking-[0.08em] text-white transition hover:bg-[#243f58] sm:px-4 sm:py-2.5 sm:text-[11px] sm:tracking-[0.12em]"
+              >
+                <List size={15} aria-hidden="true" />
+                {labels.choose}
+              </Link>
+            ) : (
+              <ProductQuoteActions product={product} variant="compact" />
+            )}
           </div>
         </div>
       </div>
