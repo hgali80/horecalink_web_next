@@ -199,9 +199,9 @@ export const categoryMap = {
   },
   "crepe-and-pancake-machines": {
     "groupKey": "equipment",
-    "categoryKey": "cooking-equipment",
+    "categoryKey": "fast-food-equipment",
     "groupLabel": "ekipman",
-    "categoryLabel": "pisirme-ekipmanlari",
+    "categoryLabel": "fast-food-equipment",
     "subLabel": "krep-pankek-makineleri"
   },
   "crepe-pans": {

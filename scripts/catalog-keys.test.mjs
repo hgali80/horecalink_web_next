@@ -223,6 +223,36 @@ test('griddles move to Fast Food with legacy products, labels and links', async 
   }
 });
 
+test('crepe and pancake machines move to Fast Food with legacy products and links', async () => {
+  const type = 'crepe-and-pancake-machines';
+  const legacyType = 'krep-pankek-makineleri';
+  const cooking = 'cooking-equipment';
+  const fastFood = 'fast-food-equipment';
+  const products = [
+    { categoryKey: cooking, subcategoryKey: type },
+    { categoryKey: cooking, itemTypeKey: type },
+    { categoryKey: cooking, taxonomy: { itemTypeKey: type } },
+    { main_category: 'pisirme-ekipmanlari', sub_category: legacyType },
+  ];
+  assert.deepEqual(filterEquipmentCatalogProducts(products, fastFood), products);
+  assert.deepEqual(filterEquipmentCatalogProducts(products, cooking), []);
+  assert.ok(getEquipmentItemTypes(fastFood).includes(type));
+  assert.ok(!getEquipmentItemTypes(cooking).includes(type));
+  assert.equal(categoryMap[type].categoryKey, fastFood);
+
+  for (const path of [
+    `/catalog/equipment/${cooking}/${type}`,
+    `/catalog/ekipman/pisirme-ekipmanlari/${legacyType}`,
+    `/categories/${legacyType}`,
+    `/catalog/equipment/${cooking}?type=${type}`,
+    `/catalog/ekipman/pisirme-ekipmanlari?type=${legacyType}`,
+  ]) {
+    const response = await unstable_getResponseFromNextConfig({ url: `https://example.com${path}`, nextConfig });
+    assert.equal(response.status, 301, path);
+    assert.equal(response.headers.get('location'), `https://example.com/catalog/equipment/${fastFood}?type=${type}`, path);
+  }
+});
+
 test('GN pans and lids group by material while inserts and dry bins stay distinct', () => {
   const products = [
     { subcategoryKey: 'stainless-steel-gn-containers', name: 'GN 1/3-65' },

@@ -5,7 +5,6 @@ export const categoryData = {
     "mainCategories": {
       "cooking-equipment": [
         "contact-grills-and-sandwich-presses",
-        "crepe-and-pancake-machines",
         "doner-kebab-machines",
         "electric-ranges",
         "fryers",
@@ -18,6 +17,7 @@ export const categoryData = {
         "waffle-makers"
       ],
       "fast-food-equipment": [
+        "crepe-and-pancake-machines",
         "griddles"
       ],
       "cookware": [
