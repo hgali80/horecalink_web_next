@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, '..');
 const plain = value => JSON.parse(JSON.stringify(value));
 
 // Load the actual catalog graph without a Next server or live Firebase access.
-function loader(mocks = {}) {
+function loader(mocks = {}, globals = {}) {
   const cache = new Map();
   function load(file) {
     if (cache.has(file)) return cache.get(file).exports;
@@ -28,7 +28,7 @@ function loader(mocks = {}) {
         if (!path.extname(target)) target += '.js';
         return load(target);
       };
-      vm.runInNewContext(source, { exports: loadedModule.exports, module: loadedModule, require: localRequire, URLSearchParams,
+      vm.runInNewContext(source, { exports: loadedModule.exports, module: loadedModule, require: localRequire, URLSearchParams, ...globals,
         console: { error() {} } }, { filename: file });
     }
     return loadedModule.exports;
@@ -205,6 +205,7 @@ function adminHarness(products) {
   const mocks = {
     'react/jsx-runtime': { jsx, jsxs: jsx },
     react: {
+      useRef(initial) { return thisRef(initial); },
       useState(initial) {
         const slot = stateIndex++;
         if (!(slot in states)) states[slot] = initial;
@@ -228,7 +229,18 @@ function adminHarness(products) {
       saveProductGroupOrder: async groups => { saves.push(plain(groups)); return { cacheRevalidated: true }; },
     },
   };
-  const Component = loader(mocks)('app/satissitok/admin/products/page.jsx').default;
+  function thisRef(initial) { const slot = stateIndex++; return states[slot] ||= { current: initial }; }
+  const listeners = new Map();
+  const classes = { add() {}, remove() {} };
+  const surface = { innerHeight: 800, scrollBy({ top }) { scrolls.push(top); },
+    addEventListener(type, handler) { listeners.set(type, handler); },
+    removeEventListener(type) { listeners.delete(type); } };
+  const scrolls = [];
+  let hit, frame;
+  const doc = { elementFromPoint: () => ({ closest: () => hit }), body: { appendChild() {} },
+    createElement: () => ({ style: {}, remove() {} }) };
+  const Component = loader(mocks, { window: surface, document: doc,
+    requestAnimationFrame(fn) { frame = fn; return 1; }, cancelAnimationFrame() { frame = null; } })('app/satissitok/admin/products/page.jsx').default;
   function render() {
     stateIndex = effectIndex = 0;
     tree = Component();
@@ -255,7 +267,22 @@ function adminHarness(products) {
     async ready() { render(); effects.forEach(effect => effect()); effects = []; await new Promise(setImmediate); render(); },
     button: label => find(node => node.type === 'button' && text(node) === label),
     control: label => find(node => node.props?.['aria-label'] === label),
-    dropOnProduct: id => find(node => node.props?.onDrop && nodes(node).some(child => child.props?.href === `/satissitok/admin/products/${id}`)),
+    drag(from, to) {
+      const node = find(item => item.props?.['data-product-row'] === from);
+      const target = find(item => item.props?.['data-product-row'] === to);
+      const row = { ...surface, classList: classes, setPointerCapture() {}, hasPointerCapture: () => false };
+      hit = { dataset: { productRow: to, group: target.props['data-group'] }, classList: classes };
+      const e = { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 30, clientY: 450,
+        currentTarget: row, target: { closest: () => null }, preventDefault() {} };
+      node.props.onPointerDown(e);
+      listeners.get('pointermove')({ ...e, clientY: 790 });
+      frame();
+      listeners.get('wheel')({ deltaY: -90, deltaMode: 0, preventDefault() {} });
+      listeners.get('pointerup')(e);
+      assert.ok(scrolls.some(top => top > 0));
+      assert.ok(scrolls.includes(-90));
+      assert.equal(listeners.size, 0);
+    },
     search: () => find(node => node.type === 'input' && node.props?.placeholder?.startsWith('Ara:')),
     productLinks: () => nodes(tree).filter(node => node.type === 'link' && /\/products\/[^/]+$/.test(node.props?.href || '')
       && !node.props.href.endsWith('/new')).map(node => text(node)),
@@ -316,10 +343,8 @@ test('admin pagination updates visible selections and cross-group drops do nothi
   assert.equal(h.productLinks().length, 106);
   h.button('Görünür listedekileri seç').props.onClick(); h.render();
   assert.equal(h.control('Gorunur listedeki urunleri sec').props.checked, true);
-  h.control('0 ürününü sürükle').props.onDragStart({ dataTransfer: { setData() {} } }); h.render();
-  h.dropOnProduct('s').props.onDrop({ preventDefault() {} }); h.render();
+  h.drag('0', 's'); h.render();
   assert.equal(h.button('Sıralamayı kaydet').props.disabled, true);
-  h.control('0 ürününü sürükle').props.onDragStart({ dataTransfer: { setData() {} } }); h.render();
-  h.dropOnProduct('2').props.onDrop({ preventDefault() {} }); h.render();
+  h.drag('0', '2'); h.render();
   assert.deepEqual(h.productLinks().slice(0, 3), ['Product 1', 'Product 2', 'Product 0']);
 });

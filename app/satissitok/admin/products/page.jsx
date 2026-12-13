@@ -1,7 +1,7 @@
 ﻿// app/satissitok/admin/products/page.jsx
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -88,7 +88,8 @@ export default function AdminProductsPage() {
   const [groupFilter, setGroupFilter] = useState("all");
   const [originalItems, setOriginalItems] = useState([]);
   const [sortBusy, setSortBusy] = useState(false);
-  const [draggedId, setDraggedId] = useState(null);
+  const dragCleanup = useRef(null);
+  useEffect(() => () => dragCleanup.current?.(), []);
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [loading, setLoading] = useState(true);
@@ -201,6 +202,101 @@ export default function AdminProductsPage() {
     setErr("");
     setNotice("");
     setItems(current => moveProductToPosition(current, productId, position));
+  }
+
+  function startRowDrag(event, product) {
+    if (!canReorder || event.button !== 0 || event.pointerType !== "mouse" || dragCleanup.current) return;
+    const group = getProductGroupKey(product);
+    if (!CATALOG_GROUP_ORDER.includes(group)) return;
+    const control = event.target.closest("a, button, input, label, select, textarea");
+    if (control && !control.hasAttribute("data-drag-handle")) return;
+    const row = event.currentTarget;
+    const pointerId = event.pointerId;
+    const startX = event.clientX, startY = event.clientY;
+    let x = startX, y = startY, dragging = false, frame = 0, target = null, expanded = false;
+    let preview;
+    event.preventDefault();
+    row.setPointerCapture(pointerId);
+
+    function highlight() {
+      const hit = document.elementFromPoint(x, y)?.closest("[data-product-row]");
+      const next = hit?.dataset.group === group ? hit : null;
+      if (next !== target) {
+        target?.classList.remove("ring-2", "ring-inset", "ring-blue-500");
+        target = next;
+        target?.classList.add("ring-2", "ring-inset", "ring-blue-500");
+      }
+      if (!expanded && hasMore && row.parentElement.querySelector('[data-more="true"]')?.getBoundingClientRect().top < window.innerHeight) {
+        expanded = true;
+        setVisibleCount(filtered.length);
+      }
+    }
+
+    function tick() {
+      const edge = Math.min(90, window.innerHeight / 5);
+      const speed = y < edge ? -Math.min(1, (edge - y) / edge)
+        : Math.max(0, Math.min(1, (y - window.innerHeight + edge) / edge));
+      if (speed) window.scrollBy({ top: Math.sign(speed) * Math.ceil(18 * Math.abs(speed)), behavior: "instant" });
+      highlight();
+      frame = requestAnimationFrame(tick);
+    }
+
+    function move(e) {
+      if (e.pointerId !== pointerId) return;
+      x = e.clientX;
+      y = e.clientY;
+      if (!dragging && Math.hypot(x - startX, y - startY) < 5) return;
+      if (!dragging) {
+        dragging = true;
+        preview = document.createElement("div");
+        preview.textContent = product.name_tr || product.name || product.stock_code;
+        preview.className = "pointer-events-none fixed left-0 top-0 z-50 max-w-xs truncate rounded-lg bg-slate-800 px-3 py-2 text-sm text-white shadow-lg";
+        document.body.appendChild(preview);
+        row.classList.add("opacity-50");
+        frame = requestAnimationFrame(tick);
+      }
+      preview.style.transform = `translate(${x + 12}px, ${y + 12}px)`;
+    }
+    function wheel(e) {
+      if (!dragging) return;
+      e.preventDefault();
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
+      window.scrollBy({ top: e.deltaY * unit, behavior: "instant" });
+      highlight();
+    }
+    function cleanup() {
+      cancelAnimationFrame(frame);
+      row.removeEventListener("pointermove", move);
+      row.removeEventListener("pointerup", finish);
+      row.removeEventListener("pointercancel", cleanup);
+      row.removeEventListener("lostpointercapture", cleanup);
+      window.removeEventListener("wheel", wheel, true);
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("blur", cleanup);
+      if (row.hasPointerCapture(pointerId)) row.releasePointerCapture(pointerId);
+      preview?.remove();
+      row.classList.remove("opacity-50");
+      target?.classList.remove("ring-2", "ring-inset", "ring-blue-500");
+      dragCleanup.current = null;
+    }
+    function finish(e) {
+      if (e.pointerId !== pointerId) return;
+      x = e.clientX;
+      y = e.clientY;
+      if (dragging) highlight();
+      const position = dragging && target ? groupPositions.get(target.dataset.productRow) : null;
+      cleanup();
+      if (position) moveProduct(product.id, position);
+    }
+    function key(e) { if (e.key === "Escape") cleanup(); }
+    dragCleanup.current = cleanup;
+    row.addEventListener("pointermove", move);
+    row.addEventListener("pointerup", finish);
+    row.addEventListener("pointercancel", cleanup);
+    row.addEventListener("lostpointercapture", cleanup);
+    window.addEventListener("wheel", wheel, { capture: true, passive: false });
+    window.addEventListener("keydown", key);
+    window.addEventListener("blur", cleanup);
   }
 
   function cancelOrderChanges() {
@@ -383,7 +479,7 @@ export default function AdminProductsPage() {
           </div>
           <div className="rounded-xl border bg-slate-50 p-4 text-sm text-slate-700">
             <p>Ekipman → Paslanmaz → Kurumsal. Her grup kendi içinde sortOrder küçükten büyüğe sıralanır.</p>
-            <p className="mt-1">Sürükleyin, okları kullanın veya grup içi konumu girin. Taşınan grubun sortOrder değerleri 1’den başlayarak güncellenir.</p>
+            <p className="mt-1">Satırı tutup taşıyın. Listeyi fare tekerleğiyle veya imleci ekranın üst ya da alt kenarına yaklaştırarak kaydırın. Okları ve konum numarasını da kullanabilirsiniz. Taşınan grubun sortOrder değerleri 1’den başlayarak güncellenir.</p>
             {!canReorder && !sortBusy && <p className="mt-1 text-amber-800">Sıralamak için aramayı temizleyin ve durum filtresinde “Tüm ürünler” seçin.</p>}
             {hasOrderChanges && <p role="status" className="mt-2 font-semibold text-amber-800">Kaydedilmemiş sıralama değişiklikleri var.</p>}
             <div className="mt-3 flex gap-2">
@@ -506,16 +602,10 @@ export default function AdminProductsPage() {
           {visibleProducts.map((p) => (
             <div
               key={p.id}
-              onDragOver={event => {
-                const source = items.find(item => item.id === draggedId);
-                if (canReorder && source && getProductGroupKey(source) === getProductGroupKey(p)) event.preventDefault();
-              }}
-              onDrop={event => {
-                event.preventDefault();
-                const source = items.find(item => item.id === draggedId);
-                if (source && getProductGroupKey(source) === getProductGroupKey(p)) moveProduct(draggedId, groupPositions.get(p.id));
-                setDraggedId(null);
-              }}
+              data-product-row={p.id} data-group={getProductGroupKey(p)}
+              data-more={hasMore && p.id === visibleProducts.at(-1)?.id}
+              onPointerDown={event => startRowDrag(event, p)}
+              onDragStart={event => event.preventDefault()}
               className="grid grid-cols-[repeat(15,minmax(0,1fr))] items-center gap-2 border-t px-3 py-2 text-sm hover:bg-gray-50"
             >
               <div className="col-span-1">
@@ -528,10 +618,8 @@ export default function AdminProductsPage() {
               </div>
 
               <div className="col-span-2 flex items-center gap-1">
-                <button type="button" draggable={canReorder && CATALOG_GROUP_ORDER.includes(getProductGroupKey(p))}
-                  disabled={!canReorder || !CATALOG_GROUP_ORDER.includes(getProductGroupKey(p))}
-                  onDragStart={event => { setDraggedId(p.id); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", p.id); }}
-                  onDragEnd={() => setDraggedId(null)} aria-label={`${p.stock_code} ürününü sürükle`}
+                <button type="button" data-drag-handle
+                  disabled={!canReorder || !CATALOG_GROUP_ORDER.includes(getProductGroupKey(p))} aria-label={`${p.stock_code} ürününü sürükle`}
                   className="cursor-grab p-1 disabled:cursor-default disabled:opacity-30"><GripVertical size={16} /></button>
                 <div>
                   <input key={`${p.id}-${groupPositions.get(p.id)}-${p.sortOrder}`} type="number" min="1" max={groupCounts[getProductGroupKey(p)]} step="1"
