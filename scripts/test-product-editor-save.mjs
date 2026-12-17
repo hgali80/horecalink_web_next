@@ -76,3 +76,17 @@ test("channel failures are reported after a successful write, and retry does not
   await update("100000", {}, { changedFields: [] });
   assert.equal(writes.length, 1);
 });
+
+test("family changes and removal preserve price, name and photos", async () => {
+  const { product, update } = createHarness();
+  for (const [productFamilyKey, productFamilyTitle] of [["CE-TC1", "Table"], ["__independent__", ""]]) {
+    await update("100000", { productFamilyKey, productFamilyTitle }, {
+      changedFields: ["productFamilyKey", "productFamilyTitle"], expectedImageNames: [],
+    });
+    assert.equal(product.productFamilyKey, productFamilyKey);
+    assert.equal(product.productFamilyTitle, productFamilyTitle);
+    assert.equal(product.price, 100);
+    assert.deepEqual(product.image_names, ["100000.jpg"]);
+    assert.equal(product.name, "Başka oturumun adı");
+  }
+});

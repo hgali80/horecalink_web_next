@@ -34,7 +34,6 @@ export default function ProductAiAssistant({ form, setField, applyDraft, selectF
   const [researchName, setResearchName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [familyTitle, setFamilyTitle] = useState("");
 
   async function run(referencesOnly, field) {
     if (busy || !form.name_tr.trim()) return;
@@ -133,22 +132,10 @@ export default function ProductAiAssistant({ form, setField, applyDraft, selectF
           </div>)}
         </div>
       )}
-      <div className="space-y-2 border-t pt-3 text-sm">
-        <h3 className="font-semibold">Ürün ailesi</h3>
-        <p>{form.productFamilyKey ? form.productFamilyTitle || form.productFamilyKey : "Bağımsız ürün"}</p>
-        <div className="flex flex-wrap gap-2">
-          {families.map(item => <button type="button" className="rounded border px-2 py-1" key={item.familyKey}
-            onClick={() => selectFamily(item.familyKey, item.familyTitle || item.familyKey)}>{item.familyTitle || item.familyKey} ailesine ekle</button>)}
-          {form.productFamilyKey && <button type="button" className="rounded border px-2 py-1"
-            onClick={() => selectFamily("", "")}>Bağımsız kaydet</button>}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <input aria-label="Yeni ürün ailesi adı" maxLength={160} className="rounded-lg border px-3 py-2" value={familyTitle}
-            onChange={event => setFamilyTitle(event.target.value)} placeholder="Yeni ürün ailesi adı" />
-          <button type="button" disabled={!familyTitle.trim()} className="rounded-lg border px-3 py-2 disabled:opacity-50"
-            onClick={() => selectFamily("family-" + crypto.randomUUID(), familyTitle.trim())}>Yeni aile oluştur</button>
-        </div>
-      </div>
+      {families.length > 0 && <div className="flex flex-wrap gap-2 border-t pt-3 text-sm">
+        {families.map(item => <button type="button" className="rounded border px-2 py-1" key={item.familyKey}
+          onClick={() => selectFamily(item.familyKey, item.familyTitle || item.familyKey)}>{item.familyTitle || item.familyKey} ailesine ekle</button>)}
+      </div>}
     </section>
   );
 }

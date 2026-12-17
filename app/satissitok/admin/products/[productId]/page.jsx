@@ -1,5 +1,7 @@
 "use client";
 
+import ProductFamilyField from "../ProductFamilyField";
+
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -715,6 +717,8 @@ function ProductEditor({ productId }) {
             </p>
           </Section>
 
+          <ProductFamilyField key={form.stock_code} form={form} disabled={imageBusy}
+            onChange={fields => setForm(current => ({ ...current, ...fields }))} />
           <Section id="product-category" title="Katalog kategorisi">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <CatalogSelect label="Grup" value={form.groupKey} options={GROUP_OPTIONS}

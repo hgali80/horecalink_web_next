@@ -1,5 +1,7 @@
 "use client";
 
+import ProductFamilyField from "../ProductFamilyField";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -329,6 +331,7 @@ export default function NewProductPage() {
       <fieldset disabled={working} className="min-w-0 space-y-5">
         <ProductAiAssistant form={form} setField={setField} applyDraft={applyDraft}
           selectFamily={(productFamilyKey, productFamilyTitle) => applyDraft({ productFamilyKey, productFamilyTitle })} />
+        <ProductFamilyField form={form} onChange={applyDraft} />
         <Section id="new-product-category" title="Katalog kategorisi">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Field label="Ürün grubu">

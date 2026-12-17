@@ -11,7 +11,11 @@ export function getProductFamilySkus(family) {
   return [...(familySkus.get(text(family)) || [])];
 }
 
+// Empty legacy keys still inherit the SKU map. An explicit opt-out must survive reloads.
+export const INDEPENDENT_PRODUCT = "__independent__";
+
 export function getProductFamilyKey(product) {
+  if (text(product?.productFamilyKey) === INDEPENDENT_PRODUCT) return "";
   return text(product?.productFamilyKey) || familyMap.skus[text(product?.sku || product?.id)] || "";
 }
 
