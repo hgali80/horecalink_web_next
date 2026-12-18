@@ -5,6 +5,7 @@ import { canonicalCatalogKey } from "./catalogKeys.js";
 
 const rows = [
   ["cooking-equipment", "Pişirme Ekipmanları", "Тепловое оборудование", "Жылумен өңдеу жабдықтары", "Cooking Equipment"],
+  ["display-and-service-equipment", "Teşhir ve Servis Ekipmanları", "Витринное и сервисное оборудование", "Көрме және қызмет көрсету жабдықтары", "Display and Service Equipment"],
   ["fast-food-equipment", "Fast Food Ekipmanları", "Оборудование для фастфуда", "Фастфуд жабдықтары", "Fast Food Equipment"],
   ["food-preparation-equipment", "Hazırlık Ekipmanları", "Оборудование для подготовки продуктов", "Өнім дайындау жабдықтары", "Food Preparation Equipment"],
   ["tea-coffee-and-beverage-equipment", "Çay ve Kahve Ekipmanları", "Оборудование для чая и кофе", "Шай және кофе жабдықтары", "Tea and Coffee Equipment"],
