@@ -64,7 +64,7 @@ export function validateNewProduct(form, files, groups, categories, subcategorie
   );
   if (!group || !productCodePrefix(group.key) || !category) throw new Error("Grup ve kategori seçin.");
   if ((form.subcategoryKey || (form.webPublished && !category.itemTypes)) && !subcategory) throw new Error("Geçerli bir alt kategori seçin.");
-  if (category.itemTypes && (form.itemTypeKey || form.webPublished) &&
+  if (category.itemTypes?.length && (form.itemTypeKey || form.webPublished) &&
       !category.itemTypes.some(type => type.key === form.itemTypeKey)) {
     throw new Error("Bu kategori için geçerli bir ürün türü seçin.");
   }

@@ -365,7 +365,7 @@ export default function NewProductPage() {
               </select>
             </Field>
 
-            {form.groupKey === "equipment" ? (
+            {form.groupKey === "equipment" && itemTypes.length > 0 ? (
               <Field label="Ürün türü">
                 <select value={form.itemTypeKey} onChange={event => setField("itemTypeKey", event.target.value)}
                   disabled={!form.categoryKey} className="w-full rounded-lg border px-3 py-2 text-sm">
@@ -373,7 +373,7 @@ export default function NewProductPage() {
                   {itemTypes.map(type => <option key={type.key} value={type.key}>{type.label}</option>)}
                 </select>
               </Field>
-            ) : <Field label="Alt kategori">
+            ) : form.groupKey !== "equipment" ? <Field label="Alt kategori">
               <select
                 value={form.subcategoryKey}
                 onChange={(e) => setField("subcategoryKey", e.target.value)}
@@ -387,7 +387,7 @@ export default function NewProductPage() {
                   </option>
                 ))}
               </select>
-            </Field>}
+            </Field> : null}
 
           </div>
           <div className="max-w-sm">
