@@ -120,13 +120,15 @@ function ProductsContent() {
 }
 
 export default function ProductsPage() {
+  const { t } = useLang();
+
   return (
     <Suspense
       fallback={
         <div className="flex min-h-screen items-center justify-center bg-gray-50">
           <div className="text-center">
             <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-b-2 border-blue-600" />
-            <p className="text-gray-600">Yukleniyor...</p>
+            <p className="text-gray-600">{t("categoryGrid.loading")}</p>
           </div>
         </div>
       }

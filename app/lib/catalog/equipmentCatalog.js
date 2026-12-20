@@ -9,7 +9,7 @@ const rows = [
   ["fast-food-equipment", "Fast Food Ekipmanları", "Оборудование для фастфуда", "Фастфуд жабдықтары", "Fast Food Equipment"],
   ["food-preparation-equipment", "Hazırlık Ekipmanları", "Оборудование для подготовки продуктов", "Өнім дайындау жабдықтары", "Food Preparation Equipment"],
   ["tea-coffee-and-beverage-equipment", "Çay ve Kahve Ekipmanları", "Оборудование для чая и кофе", "Шай және кофе жабдықтары", "Tea and Coffee Equipment"],
-  ["bar-equipment", "Bar Ekipmanları", "Барное оборудование", "Бар жабдықтары", "Bar Equipment"],
+  ["bar-equipment", "İçecek ve Bar Ekipmanları", "Барное оборудование", "Бар жабдықтары", "Bar Equipment"],
   ["dishwashing-equipment", "Bulaşıkhane Ekipmanları", "Посудомоечное оборудование", "Ыдыс жуу жабдықтары", "Dishwashing Equipment"],
   ["knives-and-cutting-tools", "Profesyonel Bıçaklar ve Kesim Gereçleri", "Профессиональные ножи и инструменты для нарезки", "Кәсіби пышақтар және кесу құралдары", "Professional Knives and Cutting Tools"],
   ["cookware", "Tencere ve Tavalar", "Кастрюли и сковороды", "Кәстрөлдер мен табалар", "Pots and Pans"],

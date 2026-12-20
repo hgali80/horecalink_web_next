@@ -1,7 +1,7 @@
 export const categoryTranslationOverrides = {
   group: {
     equipment: {
-      tr: "Mutfak Ekipmanlari",
+      tr: "Mutfak Ekipmanları",
       ru: "Кухонное оборудование",
       kz: "Ас үй жабдықтары",
       en: "Kitchen Equipment",

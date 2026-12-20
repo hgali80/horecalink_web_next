@@ -15,7 +15,7 @@ const PLACEHOLDER_IMAGE = "/Placeholder.png";
 
 const GROUP_LABELS = {
   institutional: "Temizlik & Hijyen",
-  equipment: "Mutfak Ekipmanlari",
+  equipment: "Mutfak Ekipmanları",
   "stainless-steel": "Paslanmaz Ekipmanlar",
 };
 

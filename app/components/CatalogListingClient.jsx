@@ -61,8 +61,8 @@ function getSearchBlob(product) {
   );
 }
 
-function getBrandLabel(product) {
-  return String(product?.brand || "Diger").trim() || "Diger";
+function getBrandValue(product) {
+  return String(product?.brand || "").trim() || "__no_brand__";
 }
 
 function sortFilteredProducts(products, sortValue) {
@@ -213,8 +213,10 @@ export default function CatalogListingClient({
   }, [category, initialProducts, normalizedGroup, subcategory]);
 
   const availableBrands = useMemo(
-    () => [...new Set(products.map(getBrandLabel))].sort((a, b) => a.localeCompare(b, "ru")),
-    [products]
+    () => [...new Set(products.map(getBrandValue))]
+      .map(value => ({ value, label: value === "__no_brand__" ? t("filters.otherBrand") : value }))
+      .sort((a, b) => a.label.localeCompare(b.label, "ru")),
+    [products, t]
   );
 
   const filteredProducts = useMemo(() => {
@@ -224,7 +226,7 @@ export default function CatalogListingClient({
       if (itemType && !matchesEquipmentProductType(product, itemType)) return false;
       if (facets.some(({ key, selected }) => selected && !getEquipmentFacetValues(product, key).includes(selected))) return false;
       if (family && getPlasticPackagingFamily(product) !== family.slug) return false;
-      if (brandValue && getBrandLabel(product) !== brandValue) return false;
+      if (brandValue && getBrandValue(product) !== brandValue) return false;
       if (normalizedQuery && !getSearchBlob(product).includes(normalizedQuery)) return false;
       return true;
     });
@@ -382,7 +384,7 @@ export default function CatalogListingClient({
             {t("filters.brand") || "Brand"}
             {brandValue ? (
               <span className="mt-1 block text-sm font-semibold normal-case tracking-normal text-[#12263a]">
-                {brandValue}
+                {availableBrands.find(brand => brand.value === brandValue)?.label || brandValue}
               </span>
             ) : null}
           </span>
@@ -402,16 +404,16 @@ export default function CatalogListingClient({
 
           {availableBrands.map((brand) => (
             <button
-              key={brand}
-              onClick={() => updateParams({ brand, page: 1 })}
+              key={brand.value}
+              onClick={() => updateParams({ brand: brand.value, page: 1 })}
               className={`flex w-full items-center justify-between rounded-2xl px-4 py-3 text-left text-sm font-semibold transition ${
-                brandValue === brand
+                brandValue === brand.value
                   ? "bg-white text-[#12263a] shadow-sm"
                   : "bg-white/60 text-slate-600 hover:bg-white"
               }`}
             >
-              <span>{brand}</span>
-              {brandValue === brand ? <CheckCircle2 className="h-4 w-4 text-[#1d3246]" /> : null}
+              <span>{brand.label}</span>
+              {brandValue === brand.value ? <CheckCircle2 className="h-4 w-4 text-[#1d3246]" /> : null}
             </button>
           ))}
         </div>
@@ -466,7 +468,7 @@ export default function CatalogListingClient({
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <div className="text-[12px] font-extrabold uppercase tracking-[0.18em] text-slate-400">
-                HorecaLink Catalog
+                {t("catalog.eyebrow")}
               </div>
               <h1 className="mt-3 text-[40px] font-extrabold tracking-[-0.05em] text-[#12263a] md:text-[52px]">
                 {pageTitle}

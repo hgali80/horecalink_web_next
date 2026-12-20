@@ -111,7 +111,7 @@ export default function ProductList({
   if (loading) {
     return (
       <div className="mx-auto max-w-[1600px] px-4 py-20 text-center sm:px-6 lg:px-8">
-        Yukleniyor...
+        {t("categoryGrid.loading")}
       </div>
     );
   }
@@ -196,7 +196,7 @@ export default function ProductList({
         </h1>
 
         {filtered.length === 0 ? (
-          <div>Urun bulunamadi.</div>
+          <div>{t("categoryGrid.noProducts")}</div>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:gap-6 xl:grid-cols-3 2xl:grid-cols-4 2xl:gap-8">
             {filtered.map((p) => (
