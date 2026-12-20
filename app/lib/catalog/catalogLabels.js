@@ -291,7 +291,7 @@ function getOverrideLabel(scope, key, lang) {
 }
 
 export function getGroupLabel({ t, lang, groupKey, fallback }) {
-  groupKey = legacyCatalogKey("group", groupKey);
+  groupKey = canonicalCatalogKey("group", groupKey);
   const override = getOverrideLabel("group", groupKey, lang);
   if (override) return override;
 
