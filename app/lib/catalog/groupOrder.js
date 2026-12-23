@@ -1,6 +1,6 @@
 import { canonicalCatalogKey } from "./catalogKeys.js";
 
-export const CATALOG_GROUP_ORDER = ["equipment", "stainless-steel", "display-service", "institutional"];
+export const CATALOG_GROUP_ORDER = ["equipment", "display-service", "stainless-steel", "institutional"];
 
 export function getCatalogGroupRank(key) {
   const rank = CATALOG_GROUP_ORDER.indexOf(canonicalCatalogKey("group", key));
