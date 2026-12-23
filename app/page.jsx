@@ -85,7 +85,7 @@ export default function Home() {
       {
         title:displayLabel('display-service',lang),
         desc:local(['Линии раздачи, шведские столы и витрины','Servis hatları, açık büfe ve vitrinler','Тарату желілері, швед үстелдері және витриналар','Serving lines, buffets and displays'],lang),
-        href:'/catalog/display-service',image:'/serving-line.svg',cta:local(['Открыть каталог','Kataloğu aç','Каталогты ашу','View catalog'],lang)
+        href:'/catalog/display-service',image:'/kart_servis_hatlari.jpeg',cta:local(['Открыть каталог','Kataloğu aç','Каталогты ашу','View catalog'],lang)
       },
     ],
     [t,lang]
