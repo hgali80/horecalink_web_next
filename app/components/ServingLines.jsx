@@ -48,7 +48,7 @@ export function LineBanner({lang}){
     <Note lang={lang}/>
     <div className="flex flex-wrap gap-2"><Link className={button} href={lines}>{local(['Сравнить серии','Serileri karşılaştır','Серияларды салыстыру','Compare series'],lang)}</Link><Quote lang={lang}/></div>
    </div>
-   <Link href={lines} className="order-first lg:order-last"><Image src="/serving-line-sketch.jpeg" width={2688} height={1512} className="h-auto w-full mix-blend-multiply" alt={displayLabel('serving-lines',lang)}/></Link>
+   <Link href={lines} className="order-first lg:order-last"><Image src="/serving-line-sketch-transparent.png" width={2688} height={1512} className="h-auto w-full" alt={displayLabel('serving-lines',lang)}/></Link>
   </div>
  </section>;
 }
