@@ -8,7 +8,14 @@ const nextConfig = {
   },
   async redirects() {
     const { getEquipmentRedirects } = await import("./app/lib/catalog/equipmentCatalog.js");
-    return getEquipmentRedirects();
+    return [
+      ...['paslanmaz','stainless-steel'].flatMap(group=>['servis-hatlari','serving-lines'].flatMap(key=>[
+        {source:'/catalog/'+group+'/'+key,destination:'/catalog/display-service/serving-lines',statusCode:301},
+        {source:'/catalog/'+group+'/'+key+'/:sub',destination:'/catalog/display-service/serving-lines/line-modules',statusCode:301}
+      ])),
+      {source:'/catalog/equipment/display-and-service-equipment/:rest*',destination:'/catalog/display-service',statusCode:301},
+      ...getEquipmentRedirects()
+    ];
   },
 
   async headers() {

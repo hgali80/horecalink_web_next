@@ -20,7 +20,7 @@ const rows = [
   ["spare-parts-and-accessories", "Yedek Parça ve Aksesuarlar", "Запчасти и аксессуары", "Қосалқы бөлшектер мен аксессуарлар", "Spare Parts and Accessories"],
 ];
 
-export const equipmentCategories = Object.fromEntries(rows.map(([key]) => [key, []]));
+export const equipmentCategories = Object.fromEntries(rows.filter(([key]) => key !== "display-and-service-equipment").map(([key]) => [key, []]));
 const labels = Object.fromEntries(rows.map(([key, tr, ru, kz, en]) => [key, { tr, ru, kz, en }]));
 export const getEquipmentCategoryLabel = (key, lang) => labels[key]?.[lang] || labels[key]?.en;
 

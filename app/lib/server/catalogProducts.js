@@ -1,3 +1,4 @@
+import {selectDisplay} from "../catalog/display.js";
 import { filterEquipmentCatalogProducts } from "../catalog/equipmentCatalog.js";
 import { filterInstitutionalCatalogProducts } from "../catalog/institutionalCatalog.js";
 import { canonicalCatalogKey } from "../catalog/catalogKeys.js";
@@ -37,7 +38,9 @@ export async function getServerCatalogProducts({
 }) {
   const equipment = canonicalCatalogKey("group", groupKey) === "equipment";
   const products = await getCachedCatalogProducts(getCatalogProductFilters(equipment ? { groupKey } : { groupKey, categoryKey, subcategoryKey }));
-  if (equipment) return filterEquipmentCatalogProducts(products, categoryKey);
+  const group=canonicalCatalogKey('group',groupKey);
+  if(group==='display-service' || group==='stainless-steel') return selectDisplay(products,group,categoryKey,subcategoryKey);
+  if (equipment) return filterEquipmentCatalogProducts(selectDisplay(products,group), categoryKey);
   return canonicalCatalogKey("group", groupKey) === "institutional"
     ? filterInstitutionalCatalogProducts(products, canonicalCatalogKey("main", categoryKey))
     : products;

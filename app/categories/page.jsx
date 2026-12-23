@@ -144,7 +144,7 @@ function CategoriesContent() {
 
   // Group icons mapping
   const groupIcons = {
-    institutional: "🏢",
+    "display-service": "🍽️", institutional: "🏢",
     equipment: "⚙️",
     "stainless-steel": "🔩",
     accessories: "🔧",

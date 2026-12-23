@@ -1,3 +1,4 @@
+import {displayPath,series} from "../lib/catalog/display.js";
 import {
   buildUrlEntry,
   createUrlsetResponse,
@@ -19,7 +20,12 @@ export async function GET() {
 
   const seen = new Map();
 
-  for (const product of products) {
+  for (const key of series) {
+    const url = '/catalog/display-service/serving-lines/'+key;
+    seen.set(url,buildUrlEntry({loc:baseUrl+url,lastmod:today,changefreq:'weekly',priority:0.7}));
+  }
+  for (const raw of products) {
+    const product={...raw,...displayPath(raw)};
     const { group, category: rawCategory, subcategory: rawSubcategory } = normalizeCatalogPath({
       group: product.groupKey,
       category: product.categoryKey,

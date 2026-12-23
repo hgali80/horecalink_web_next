@@ -1,5 +1,6 @@
 // app/lib/catalog/catalogLabels.js
 
+import {displayPath,displayLabel} from "./display.js";
 import { getEquipmentCategoryLabel } from "./equipmentCatalog.js";
 import { categoryMap } from "../../data/categoryMap";
 import { categoryTranslationOverrides } from "./catalogTranslationOverrides";
@@ -291,6 +292,7 @@ function getOverrideLabel(scope, key, lang) {
 }
 
 export function getGroupLabel({ t, lang, groupKey, fallback }) {
+  if(displayLabel(groupKey,lang)) return displayLabel(groupKey,lang);
   groupKey = canonicalCatalogKey("group", groupKey);
   const override = getOverrideLabel("group", groupKey, lang);
   if (override) return override;
@@ -308,6 +310,7 @@ export function getGroupLabel({ t, lang, groupKey, fallback }) {
 }
 
 export function getMainCategoryLabel({ t, lang, categoryKey, fallback }) {
+  if(displayLabel(categoryKey,lang)) return displayLabel(categoryKey,lang);
   const equipmentLabel = getEquipmentCategoryLabel(canonicalCatalogKey("main", categoryKey), lang);
   if (equipmentLabel) return equipmentLabel;
   categoryKey = legacyCatalogKey("main", canonicalCatalogKey("main", categoryKey));
@@ -333,6 +336,7 @@ export function getMainCategoryLabel({ t, lang, categoryKey, fallback }) {
 }
 
 export function getSubcategoryLabel({ t, lang, subcategoryKey, fallback }) {
+  if(displayLabel(subcategoryKey,lang)) return displayLabel(subcategoryKey,lang);
   const canonicalKey = canonicalCatalogKey("sub", subcategoryKey);
   subcategoryKey = legacyCatalogKey("sub", canonicalKey);
   const override = getOverrideLabel("sub", subcategoryKey, lang);
@@ -405,6 +409,8 @@ function resolveKnownSubcategoryKey(...values) {
 }
 
 export function resolveProductCategoryKeys(product) {
+  const display = displayPath(product);
+  if (display) return display;
   const subcategoryKey = resolveKnownSubcategoryKey(
     product?.subcategoryKey,
     product?.sub_category,

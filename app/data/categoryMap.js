@@ -1,3 +1,4 @@
+import {sections,displayLabel} from "../lib/catalog/display.js";
 // app/data/categoryMap.js
 
 export const categoryMap = {
@@ -120,13 +121,7 @@ export const categoryMap = {
     "categoryLabel": "servis-ve-mutfak-el-aletleri",
     "subLabel": "Konserve Acacaklari"
   },
-  "cashier-units": {
-    "groupKey": "stainless-steel",
-    "categoryKey": "serving-lines",
-    "groupLabel": "Paslanmaz Ekipmanlar",
-    "categoryLabel": "Servis Hatlari",
-    "subLabel": "Kasa Unitesi"
-  },
+
   "chef-knives": {
     "groupKey": "equipment",
     "categoryKey": "knives-and-cutting-tools",
@@ -155,13 +150,7 @@ export const categoryMap = {
     "categoryLabel": "Tezgahlar",
     "subLabel": "Kahve Hazirlama Tezgahi"
   },
-  "cold-serving-units": {
-    "groupKey": "stainless-steel",
-    "categoryKey": "serving-lines",
-    "groupLabel": "Paslanmaz Ekipmanlar",
-    "categoryLabel": "Servis Hatlari",
-    "subLabel": "Soguk Servis Unitesi"
-  },
+
   "contact-grill-spare-parts": {
     "groupKey": "equipment",
     "categoryKey": "spare-parts-and-accessories",
@@ -225,13 +214,7 @@ export const categoryMap = {
     "categoryLabel": "Tek Kullanimlik Urunler",
     "subLabel": "Catal Bicak Kasik"
   },
-  "cutlery-and-condiment-units": {
-    "groupKey": "stainless-steel",
-    "categoryKey": "serving-lines",
-    "groupLabel": "Paslanmaz Ekipmanlar",
-    "categoryLabel": "Servis Hatlari",
-    "subLabel": "Kuver Unitesi"
-  },
+
   "cutting-board-racks": {
     "groupKey": "stainless-steel",
     "categoryKey": "shelving-and-cabinet-systems",
@@ -596,13 +579,7 @@ export const categoryMap = {
     "categoryLabel": "pisirme-ekipmanlari",
     "subLabel": "sosisli-roller-grill"
   },
-  "hot-serving-units": {
-    "groupKey": "stainless-steel",
-    "categoryKey": "serving-lines",
-    "groupLabel": "Paslanmaz Ekipmanlar",
-    "categoryLabel": "Servis Hatlari",
-    "subLabel": "Sicak Servis Unitesi"
-  },
+
   "ice-buckets-and-containers": {
     "groupKey": "equipment",
     "categoryKey": "serving-and-kitchen-utensils",
@@ -799,13 +776,7 @@ export const categoryMap = {
     "categoryLabel": "Kagit Urunler",
     "subLabel": "Peceteler"
   },
-  "neutral-serving-units": {
-    "groupKey": "stainless-steel",
-    "categoryKey": "serving-lines",
-    "groupLabel": "Paslanmaz Ekipmanlar",
-    "categoryLabel": "Servis Hatlari",
-    "subLabel": "Notr Servis Unitesi"
-  },
+
   "oil-bottles": {
     "groupKey": "equipment",
     "categoryKey": "sauce-condiment-and-serving-dispensers",
@@ -1135,13 +1106,7 @@ export const categoryMap = {
     "categoryLabel": "fast-food-equipment",
     "subLabel": "corba-kazanlari"
   },
-  "soup-stations": {
-    "groupKey": "stainless-steel",
-    "categoryKey": "serving-lines",
-    "groupLabel": "Paslanmaz Ekipmanlar",
-    "categoryLabel": "Servis Hatlari",
-    "subLabel": "Corba Unitesi"
-  },
+
   "spatulas-and-scrapers": {
     "groupKey": "equipment",
     "categoryKey": "serving-and-kitchen-utensils",
@@ -1402,3 +1367,11 @@ export const categoryMap = {
     "subLabel": "Tezgahlar 1 Cekmeceli"
   }
 };
+
+for(const [categoryKey,subs] of Object.entries(sections)){
+  for(const sub of subs) categoryMap[sub]={
+    groupKey:'display-service', categoryKey,
+    groupLabel:displayLabel('display-service','tr'),
+    categoryLabel:displayLabel(categoryKey,'tr'),subLabel:displayLabel(sub,'tr')
+  };
+}

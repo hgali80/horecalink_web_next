@@ -1,6 +1,8 @@
+import {sections} from "../lib/catalog/display.js";
 // app/data/categoryData.js
 
 export const categoryData = {
+  "display-service": { mainCategories: sections },
   "equipment": {
     "mainCategories": {
       "cooking-equipment": [
@@ -238,14 +240,7 @@ export const categoryData = {
         "pot-washing-tables",
         "vegetable-washing-tables"
       ],
-      "serving-lines": [
-        "cashier-units",
-        "cold-serving-units",
-        "cutlery-and-condiment-units",
-        "hot-serving-units",
-        "neutral-serving-units",
-        "soup-stations"
-      ],
+
       "serving-shelves": [
         "double-tier-heated-serving-shelves",
         "double-tier-serving-shelves",

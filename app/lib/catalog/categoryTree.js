@@ -77,7 +77,7 @@ export function buildCatalogTree({ t, lang }) {
   return Object.values(groups)
     .map((group) => ({
       ...group,
-      categories: ["institutional", "equipment"].includes(group.key)
+      categories: ["institutional", "equipment", "display-service"].includes(group.key)
         ? Object.values(group.categories)
         : Object.values(group.categories)
             .map((category) => ({

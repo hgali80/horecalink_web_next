@@ -37,7 +37,7 @@ function productFilterPath(product) {
   return { groupKey, main, sub };
 }
 
-const GROUP_LABELS = { equipment: "Ekipman", "stainless-steel": "Paslanmaz", institutional: "Kurumsal" };
+const GROUP_LABELS = { "display-service":"Teşhir ve Servis", equipment: "Ekipman", "stainless-steel": "Paslanmaz", institutional: "Kurumsal" };
 const GROUP_FILTERS = [{ key: "all", label: "Tümü" }, ...CATALOG_GROUP_ORDER.map(key => ({ key, label: GROUP_LABELS[key] }))];
 
 const STATUS_FILTERS = [
@@ -542,7 +542,7 @@ export default function AdminProductsPage() {
             </label>}
           </div>
           <div className="rounded-xl border bg-slate-50 p-4 text-sm text-slate-700">
-            <p>Ekipman → Paslanmaz → Kurumsal. Her grup kendi içinde sortOrder küçükten büyüğe sıralanır.</p>
+            <p>Ekipman → Paslanmaz → Teşhir ve Servis → Kurumsal. Her grup kendi içinde sortOrder küçükten büyüğe sıralanır.</p>
             <p className="mt-1">Satırı tutup taşıyın. Listeyi fare tekerleğiyle veya imleci ekranın üst ya da alt kenarına yaklaştırarak kaydırın. Okları ve konum numarasını da kullanabilirsiniz. Taşınan grubun sortOrder değerleri 1’den başlayarak güncellenir.</p>
             {(categoryFilter || q.trim() || statusFilter !== "all") && <p className="mt-1">Konum numarası, filtrede görünmeyen ürünler dahil, ürünün kendi grubundaki sırasıdır.</p>}
             {hasOrderChanges && <p role="status" className="mt-2 font-semibold text-amber-800">Kaydedilmemiş sıralama değişiklikleri var.</p>}

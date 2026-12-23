@@ -23,6 +23,8 @@ import { buildCatalogTree } from "../lib/catalog/categoryTree";
 import { getCatalogLabels } from "../lib/catalog/categoryLabels";
 import { getCatalogSeoContent } from "../lib/catalog/catalogSeoContent";
 import { getCatalogProducts } from "../lib/firestore/products";
+import {LineCards} from "./ServingLines";
+import {series} from "../lib/catalog/display";
 import { useLang } from "../context/LanguageContext";
 import { getSubcategoryLabel, normalizeCatalogGroupKey } from "../lib/catalog/catalogLabels";
 import { compareProductsByCategoryOrder } from "../lib/catalog/productSort";
@@ -146,6 +148,7 @@ export default function CatalogListingClient({
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   const normalizedGroup = useMemo(() => normalizeCatalogGroupKey(group), [group]);
+  const showExamples = normalizedGroup==='display-service' && (!category || category==='serving-lines') && (!subcategory || series.includes(subcategory));
   const tree = useMemo(() => buildCatalogTree({ t, lang }), [lang, t]);
   const labels = useMemo(
     () => getCatalogLabels({ group: normalizedGroup, category, subcategory, t, lang }),
@@ -459,7 +462,8 @@ export default function CatalogListingClient({
           ) : null}
         </div>
 
-        <div className="mb-8 rounded-[32px] bg-white p-6 shadow-[0_20px_60px_rgba(29,50,70,0.06)] md:p-8">
+        {normalizedGroup==='display-service' && <LineCards lang={lang} category={category} sub={subcategory}/>}
+        <div hidden={showExamples && !products.length} className="mb-8 rounded-[32px] bg-white p-6 shadow-[0_20px_60px_rgba(29,50,70,0.06)] md:p-8">
           <ProductionCatalogBanner group={normalizedGroup} category={category} />
             {packagingCatalog && <PackagingFamilyFilters
               family={family}
@@ -470,9 +474,9 @@ export default function CatalogListingClient({
               <div className="text-[12px] font-extrabold uppercase tracking-[0.18em] text-slate-400">
                 {t("catalog.eyebrow")}
               </div>
-              <h1 className="mt-3 text-[40px] font-extrabold tracking-[-0.05em] text-[#12263a] md:text-[52px]">
+              {!showExamples && <h1 className="mt-3 text-[40px] font-extrabold tracking-[-0.05em] text-[#12263a] md:text-[52px]">
                 {pageTitle}
-              </h1>
+              </h1>}
               <p className="mt-3 max-w-[760px] text-[15px] leading-7 text-slate-500">{pageDescription}</p>
             </div>
 
@@ -625,7 +629,7 @@ export default function CatalogListingClient({
                   </div>
                 </div>
               </>
-            ) : (
+            ) : showExamples && !products.length ? null : (
               <div className="rounded-[28px] bg-white px-8 py-16 text-center shadow-[0_18px_60px_rgba(29,50,70,0.06)]">
                 <h3 className="text-[24px] font-extrabold tracking-[-0.03em] text-[#12263a]">
                   {t("catalog.empty_title")}

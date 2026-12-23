@@ -8,7 +8,7 @@ import { CATEGORY_COLORS } from "@/app/lib/categoryImages";
 const groupIcons = {
   institutional: Sparkles,
   equipment: ChefHat,
-  "stainless-steel": Layers3,
+  "stainless-steel": Layers3, "display-service": Layers3,
 };
 
 export default function MainCategoryImage({ src, group }) {

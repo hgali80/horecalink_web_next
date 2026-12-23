@@ -36,7 +36,9 @@ export function buildCatalogMetadata({ group, category = "", subcategory = "" })
       ? `/catalog/${normalizedGroup}/${category}`
       : `/catalog/${normalizedGroup}`;
   const canonical = buildCanonical(pathname);
-  const description = normalizedGroup === "equipment" && category && !subcategory
+  const description = normalizedGroup === 'display-service'
+    ? pageLabel + ' от HorecaLink. Примеры комплектации, подбор оборудования и расчёт стоимости по вашим размерам в Казахстане.'
+    : normalizedGroup === "equipment" && category && !subcategory
     ? `${labels.categoryLabel} — профессиональное оборудование и инвентарь HorecaLink. Подберите товары по типу и техническим характеристикам.`
     : buildDescription(labels);
   const keywords = [labels.groupLabel, labels.categoryLabel, labels.subcategoryLabel, "HorecaLink", "HoReCa", "Kazakhstan"]

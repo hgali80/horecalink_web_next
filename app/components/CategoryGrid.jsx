@@ -1,6 +1,7 @@
 // app/components/CategoryGrid.jsx
 "use client";
 
+import {displayPath} from "../lib/catalog/display";
 import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -43,7 +44,7 @@ export default function CategoryGrid({ selectedGroup, searchTerm = "" }) {
           ...doc.data(),
         }));
 
-        setProducts(productList);
+        setProducts(productList.map(p=>({...p,...displayPath(p)})));
       } catch (error) {
         console.error("Urunler yuklenirken hata:", error);
       } finally {

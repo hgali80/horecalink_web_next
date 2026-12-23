@@ -12,6 +12,11 @@ export function getCatalogProductFilters({ groupKey, categoryKey, subcategoryKey
   const group = canonicalCatalogKey("group", groupKey);
   const category = canonicalCatalogKey("main", categoryKey);
   const subcategory = canonicalCatalogKey("sub", subcategoryKey);
+  if(group==='display-service') return [
+    [['groupKey','==',group]],
+    [['categoryKey','==','display-and-service-equipment'],['groupKey','==','equipment']],
+    [['categoryKey','==','serving-lines'],['groupKey','==','stainless-steel']]
+  ];
   const groupFilter = ["groupKey", "==", group];
   const primary = [groupFilter];
   const teaSkus = [...COPPER_TEA_SKUS, ...COPPER_TEA_SKUS.map(Number)];

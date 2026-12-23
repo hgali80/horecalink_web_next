@@ -1,6 +1,8 @@
 // app/page.jsx
 "use client";
 
+import {LineBanner} from "./components/ServingLines";
+import {displayLabel,local} from "./lib/catalog/display";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -16,7 +18,7 @@ import ProductionAreas from "./components/production/ProductionAreas";
 import { useLang } from "./context/LanguageContext";
 
 export default function Home() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [featuredProducts, setFeaturedProducts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -77,11 +79,16 @@ export default function Home() {
           t("home.categories.endustriyel.desc") ||
           "Gunluk operasyonlar icin dayanikli mutfak gerecleri ve paketleme urunleri.",
         image: "/kart_paslanmaz.jpg",
-        href: "/catalog/paslanmaz",
+        href: "/catalog/stainless-steel",
         cta: t("home.categories.endustriyel.cta") || "Katalogu Gor",
       },
+      {
+        title:displayLabel('display-service',lang),
+        desc:local(['Линии раздачи, шведские столы и витрины','Servis hatları, açık büfe ve vitrinler','Тарату желілері, швед үстелдері және витриналар','Serving lines, buffets and displays'],lang),
+        href:'/catalog/display-service',image:'/serving-line.svg',cta:local(['Открыть каталог','Kataloğu aç','Каталогты ашу','View catalog'],lang)
+      },
     ],
-    [t]
+    [t,lang]
   );
 
   const topFeatured = featuredProducts.slice(0, 8);
@@ -90,6 +97,7 @@ export default function Home() {
     <main className="min-h-screen bg-[#F8F9FA] text-gray-900">
       <HeroSection />
       <ProductionAreas />
+      <LineBanner lang={lang}/>
 
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <h2 className="mb-8 flex items-center gap-2 text-2xl font-bold text-[#003366]">
@@ -97,11 +105,11 @@ export default function Home() {
           {t("home.categories.title") || "Ana Kategoriler"}
         </h2>
 
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
-          {categoryCards.map((cat) => (
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {[categoryCards[1],categoryCards[2],categoryCards[3],categoryCards[0]].map((cat) => (
             <div
               key={cat.href}
-              className="group relative aspect-[4/5] overflow-hidden rounded-2xl shadow-lg transition-all duration-500 hover:shadow-2xl"
+              className="group relative min-h-[365px] aspect-[4/5] overflow-hidden rounded-2xl shadow-lg transition-all duration-500 hover:shadow-2xl"
             >
               <Image
                 src={cat.image}
@@ -110,9 +118,9 @@ export default function Home() {
                 className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
                 sizes="(max-width: 768px) 100vw, 33vw"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#003366]/80 via-[#003366]/20 to-transparent" />
-              <div className="absolute inset-0 flex flex-col justify-end p-8 text-white">
-                <h3 className="mb-4 text-2xl font-extrabold leading-tight">{cat.title}</h3>
+              <div className="absolute inset-0 bg-gradient-to-t from-[#003366]/95 via-[#003366]/65 to-transparent" />
+              <div className="absolute inset-0 flex flex-col justify-end p-5 text-white">
+                <h3 className="mb-4 text-xl font-extrabold leading-tight">{cat.title}</h3>
                 <p className="mb-6 line-clamp-2 text-sm text-slate-200">{cat.desc}</p>
 
                 <Link

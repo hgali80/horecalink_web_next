@@ -15,7 +15,7 @@ import MainCategoryImage from "../components/MainCategoryImage";
 const groupIcons = {
   institutional: Sparkles,
   equipment: ChefHat,
-  "stainless-steel": Layers3,
+  "stainless-steel": Layers3, "display-service": Layers3,
 };
 
 const copy = {

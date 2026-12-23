@@ -8,6 +8,7 @@ import { getGroupLabel } from "../lib/catalog/catalogLabels";
 import { compareCatalogGroups } from "../lib/catalog/groupOrder.js";
 
 const GROUPS = [
+  { key:"display-service", fallback:"Teşhir ve Servis Ekipmanları" },
   { key: "institutional", fallback: "Temizlik & Hijyen" },
   { key: "equipment", fallback: "Mutfak Ekipmanları" },
   { key: "stainless-steel", fallback: "Paslanmaz Ekipmanlar" },
