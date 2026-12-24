@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 
-const buttonClass = "inline-flex items-center justify-center rounded-xl bg-[#143652] px-4 py-3 text-sm font-bold text-white transition hover:bg-teal-800";
+const buttonClass = "inline-flex shrink-0 items-center justify-center rounded-xl bg-white px-4 py-3 text-sm font-bold text-[#143652] transition hover:bg-slate-100";
 
 export default function ServingLineModelCarousel({ models, labels, detail = false }) {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -75,57 +75,32 @@ export default function ServingLineModelCarousel({ models, labels, detail = fals
             key={`${model.key}-${slideIndex}`}
             ref={(node) => { slideRefs.current[slideIndex] = node; }}
             aria-current={slideIndex === centeredSlideIndex ? "true" : undefined}
-            className={`w-[min(82vw,72rem)] shrink-0 snap-center overflow-hidden rounded-3xl border bg-white p-5 transition-[border-color,box-shadow,opacity] duration-300 sm:p-7 lg:p-9 ${slideIndex === centeredSlideIndex ? "border-slate-200 shadow-[0_24px_70px_rgba(20,54,82,0.13)]" : "border-slate-100 opacity-90 shadow-sm"}`}
+            className={`relative h-[330px] w-[min(82vw,72rem)] shrink-0 snap-center overflow-hidden rounded-3xl border bg-[#e8f0ef] transition-[border-color,box-shadow,opacity] duration-300 sm:h-[370px] lg:h-[410px] ${slideIndex === centeredSlideIndex ? "border-slate-300 shadow-[0_24px_70px_rgba(20,54,82,0.16)]" : "border-white/70 opacity-90 shadow-sm"}`}
           >
-            <div className="grid items-center gap-6 lg:grid-cols-[1fr_0.95fr] lg:gap-8">
-              <div className="flex h-full flex-col">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-teal-700">{labels.model} {model.ordinal}</p>
-                    <h2 className="mt-2 text-2xl font-extrabold text-[#143652] sm:text-3xl">{model.title}</h2>
-                  </div>
-                  <span className="rounded-full bg-teal-50 px-3 py-2 text-sm font-extrabold text-teal-800">{model.length} {model.unit}</span>
-                </div>
-                <p className="mt-3 text-sm leading-6 text-slate-600 sm:text-base">{model.caption}</p>
+            <Image
+              src={model.image}
+              fill
+              alt={model.imageAlt}
+            className="object-contain object-center sm:object-cover"
+              sizes="(max-width: 1024px) 82vw, 72rem"
+            />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#102a43]/90 via-[#102a43]/18 to-transparent" />
 
-                <div className="mt-5 flex h-11 gap-1 overflow-hidden rounded-xl" aria-hidden="true">
-                  {model.parts.map((part, index) => (
-                    <div
-                      key={`${part.id}-${index}`}
-                      style={{ flex: `${part.width} 1 0%`, background: part.color }}
-                      className="grid min-w-0 place-items-center text-xs font-bold text-white"
-                    >{index + 1}</div>
-                  ))}
-                </div>
-
-                <ul className="mt-4 grid gap-x-5 sm:grid-cols-2">
-                  {model.parts.map((part, index) => (
-                    <li key={`${part.id}-${index}`} className="flex min-w-0 items-center justify-between gap-2 border-b border-slate-100 py-2 text-sm text-slate-600">
-                      <span className="truncate">{index + 1}. {part.label}</span>
-                      <span className="shrink-0 font-medium tabular-nums">{part.width} {model.unit}</span>
-                    </li>
-                  ))}
-                </ul>
-
-                <Link
-                  href={model.href}
-                  className={`${buttonClass} mt-5 w-full`}
-                >
-                  {detail ? labels.quote : labels.choose} <ArrowRight className="ml-2 h-4 w-4" />
-                </Link>
+            <div className="absolute left-4 right-4 top-4 flex items-start justify-between gap-3 sm:left-6 sm:right-6 sm:top-6">
+              <div className="rounded-xl bg-white/90 px-4 py-2.5 shadow-sm backdrop-blur-sm">
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-teal-700">{labels.model} {model.ordinal}</p>
+                <h2 className="text-xl font-extrabold text-[#143652] sm:text-2xl">{model.title}</h2>
               </div>
+              {model.showLength && <span className="rounded-full bg-white/90 px-3 py-2 text-xs font-extrabold text-teal-800 shadow-sm backdrop-blur-sm sm:text-sm">{model.length} {model.unit}</span>}
+            </div>
 
-              <div className="relative flex min-h-52 items-center justify-center overflow-hidden rounded-2xl bg-[#e8f0ef] p-4 sm:min-h-64 lg:min-h-[340px]">
-                <Image
-                  src="/serving-line.svg"
-                  width={900}
-                  height={390}
-                  alt={model.imageAlt}
-                  className="h-auto w-full object-contain"
-                  sizes="(max-width: 1024px) 80vw, 42vw"
-                />
-                <span className="absolute bottom-3 right-4 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-[#143652]">{model.title}</span>
-              </div>
+            <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 px-4 pb-4 pt-12 sm:px-6 sm:pb-6">
+              <p className="max-w-2xl text-sm font-semibold leading-5 text-white drop-shadow sm:text-base sm:leading-6">{model.caption}</p>
+              <Link href={model.href} className={buttonClass}>
+                <span className="hidden sm:inline">{detail ? labels.quote : labels.choose}</span>
+                <span className="sm:hidden">{detail ? labels.quote : labels.choose}</span>
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Link>
             </div>
           </article>
         ))}

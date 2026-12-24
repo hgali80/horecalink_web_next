@@ -6,16 +6,6 @@ import {displayLabel,local,series,sections} from '../lib/catalog/display.js';
 const root='/catalog/display-service';
 const lines=root+'/serving-lines';
 const button='inline-flex items-center justify-center rounded-xl px-4 py-3 text-sm font-bold bg-[#143652] text-white hover:bg-teal-800';
-const modules=[
- ['Подносы и приборы','Tepsi ve çatal bıçak','Науалар мен ас құралдары','Trays and cutlery'],
- ['Горячие блюда','Sıcak yemek','Ыстық тағамдар','Hot dishes'],
- ['Салаты','Salata','Салаттар','Salads'],
- ['Выпечка','Unlu mamuller','Нан өнімдері','Bakery'],
- ['Касса','Kasa','Касса','Checkout'],
- ['Супы','Çorba','Сорпалар','Soups'],
- ['Напитки','İçecekler','Сусындар','Drinks'],
- ['Десерты','Tatlılar','Десерттер','Desserts']
-];
 const layouts=[
  [[0,700],[1,1300],[4,1000]],
  [[0,700],[1,1200],[2,1200],[3,1200],[4,1000]],
@@ -58,7 +48,6 @@ export function LineCards({lang,category,sub}){
  const show=!category || (category==='serving-lines' && (!sub || detail));
  const label=k=>displayLabel(k,lang);
  const unit=local(['мм','mm','мм','mm'],lang);
- const colors=['#647c88','#ad5939','#157468','#866438','#1b354c','#92443a','#387098','#714972'];
  const models=series.map((key,i)=>{
   const parts=layouts[i];
   const model=label(key)+'-01';
@@ -71,8 +60,9 @@ export function LineCards({lang,category,sub}){
    caption:local(captions[i],lang),
    unit,
    length:parts.reduce((total,[,width])=>total+width,0),
-   parts:parts.map(([id,width])=>({id,width,label:local(modules[id],lang),color:colors[id]})),
+   showLength:key!=='eco',
    href:detail?'https://wa.me/77004446911?text='+encodeURIComponent(message):lines+'/'+key,
+   image:key==='eco'?'/serving-line-eco.jpeg':'/serving-line.svg',
    imageAlt:label('serving-lines')+' '+model,
   };
  }).filter(model=>!detail || model.key===sub);
