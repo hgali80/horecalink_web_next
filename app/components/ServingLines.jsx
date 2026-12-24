@@ -7,7 +7,7 @@ const root='/catalog/display-service';
 const lines=root+'/serving-lines';
 const button='inline-flex items-center justify-center rounded-xl px-4 py-3 text-sm font-bold bg-[#143652] text-white hover:bg-teal-800';
 const layouts=[
- [[0,700],[1,1300],[4,1000]],
+ [[0,600],[1,1000],[2,1200],[4,1000]],
  [[0,700],[1,1200],[2,1200],[3,1200],[4,1000]],
  [[0,700],[5,1000],[1,2400],[2,1200],[3,1200],[4,1000]],
  [[0,700],[5,900],[1,2100],[2,1200],[7,1200],[3,1000],[6,900],[4,1000]]
@@ -60,9 +60,9 @@ export function LineCards({lang,category,sub}){
    caption:local(captions[i],lang),
    unit,
    length:parts.reduce((total,[,width])=>total+width,0),
-   showLength:key!=='eco',
+   showLength:true,
    href:detail?'https://wa.me/77004446911?text='+encodeURIComponent(message):lines+'/'+key,
-   image:key==='eco'?'/serving-line-eco.jpeg':'/serving-line.svg',
+   image:key==='eco'?'/serving-line-eco.jpeg':key==='standard'?'/serving-line-standard.jpeg':'/serving-line.svg',
    imageAlt:label('serving-lines')+' '+model,
   };
  }).filter(model=>!detail || model.key===sub);
@@ -75,9 +75,9 @@ export function LineCards({lang,category,sub}){
   quote:local(['Рассчитать по моим размерам','Ölçüme göre fiyat al','Өлшемім бойынша есептеу','Request a custom quote'],lang),
  };
  return <section className="mb-8 text-[#143652]">
-  <nav className="mb-6 flex flex-wrap gap-2">{Object.keys(sections).map(key=><Link key={key} href={root+'/'+key} className={category===key?button:'rounded-xl border bg-white px-4 py-3 text-sm font-bold hover:border-teal-600'}>{label(key)}</Link>)}
+  {category!=='serving-lines' && <nav className="mb-6 flex flex-wrap gap-2">{Object.keys(sections).map(key=><Link key={key} href={root+'/'+key} className={category===key?button:'rounded-xl border bg-white px-4 py-3 text-sm font-bold hover:border-teal-600'}>{label(key)}</Link>)}
    <Link className="rounded-xl border bg-white px-4 py-3 text-sm font-bold" href={lines+'/line-modules'}>{label('line-modules')}</Link>
-  </nav>
+  </nav>}
   {show && <>
    <h1 className="text-3xl font-extrabold">{!category?label('display-service'):label('serving-lines')}{detail?' · '+label(sub)+'-01':''}</h1>
    <Note lang={lang}/>

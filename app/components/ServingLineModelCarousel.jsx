@@ -25,9 +25,10 @@ export default function ServingLineModelCarousel({ models, labels, detail = fals
   }, []);
 
   useEffect(() => {
-    const frame = window.requestAnimationFrame(() => centerSlide(centeredSlideIndex, "auto"));
+    const initialSlideIndex = models.length > 1 ? models.length : 0;
+    const frame = window.requestAnimationFrame(() => centerSlide(initialSlideIndex, "auto"));
     return () => window.cancelAnimationFrame(frame);
-  }, [centeredSlideIndex, centerSlide]);
+  }, [centerSlide, models.length]);
 
   useEffect(() => () => window.clearTimeout(scrollTimer.current), []);
 
