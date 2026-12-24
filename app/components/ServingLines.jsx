@@ -9,8 +9,8 @@ const button='inline-flex items-center justify-center rounded-xl px-4 py-3 text-
 const layouts=[
  [[0,600],[1,1000],[2,1200],[4,1000]],
  [[0,700],[1,1200],[2,1200],[3,1200],[4,1000]],
- [[0,700],[5,1000],[1,2400],[2,1200],[3,1200],[4,1000]],
- [[0,700],[5,900],[1,2100],[2,1200],[7,1200],[3,1000],[6,900],[4,1000]]
+ [[0,700],[5,1000],[1,1500],[2,1200],[3,1200],[4,1000]],
+ [[0,700],[5,1000],[1,1500],[2,1200],[3,1200],[7,1200],[4,1000]]
 ];
 const captions=[
  ['Базовая линия для короткого меню','Sınırlı menü için temel çözüm','Шағын мәзірге арналған желі','A compact hot meal service'],
@@ -62,7 +62,7 @@ export function LineCards({lang,category,sub}){
    length:parts.reduce((total,[,width])=>total+width,0),
    showLength:true,
    href:detail?'https://wa.me/77004446911?text='+encodeURIComponent(message):lines+'/'+key,
-   image:key==='eco'?'/serving-line-eco.jpeg':key==='standard'?'/serving-line-standard.jpeg':'/serving-line.svg',
+   image:key==='eco'?'/serving-line-eco.jpeg':key==='standard'?'/serving-line-standard.jpeg':key==='pro'?'/serving-line-pro.jpeg':key==='premium'?'/serving-line-premium.jpeg':'/serving-line.svg',
    imageAlt:label('serving-lines')+' '+model,
   };
  }).filter(model=>!detail || model.key===sub);
