@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Image from 'next/image';
+import ServingLineModelCarousel from './ServingLineModelCarousel';
 import {displayLabel,local,series,sections} from '../lib/catalog/display.js';
 
 const root='/catalog/display-service';
@@ -57,6 +58,32 @@ export function LineCards({lang,category,sub}){
  const show=!category || (category==='serving-lines' && (!sub || detail));
  const label=k=>displayLabel(k,lang);
  const unit=local(['мм','mm','мм','mm'],lang);
+ const colors=['#647c88','#ad5939','#157468','#866438','#1b354c','#92443a','#387098','#714972'];
+ const models=series.map((key,i)=>{
+  const parts=layouts[i];
+  const model=label(key)+'-01';
+  const message=[label('serving-lines'),model,local(['Рассчитать по моим размерам','Ölçüme göre fiyat al','Өлшемім бойынша есептеу','Request a custom quote'],lang)].join(' • ');
+  return {
+   key,
+   shortTitle:label(key),
+   title:model,
+   ordinal:`${i+1} / ${series.length}`,
+   caption:local(captions[i],lang),
+   unit,
+   length:parts.reduce((total,[,width])=>total+width,0),
+   parts:parts.map(([id,width])=>({id,width,label:local(modules[id],lang),color:colors[id]})),
+   href:detail?'https://wa.me/77004446911?text='+encodeURIComponent(message):lines+'/'+key,
+   imageAlt:label('serving-lines')+' '+model,
+  };
+ }).filter(model=>!detail || model.key===sub);
+ const carouselLabels={
+  model:local(['Модель','Model','Үлгі','Model'],lang),
+  carousel:local(['Модели линий раздачи','Servis hattı modelleri','Тарату желілерінің үлгілері','Serving line models'],lang),
+  previous:local(['Предыдущая модель','Önceki model','Алдыңғы үлгі','Previous model'],lang),
+  next:local(['Следующая модель','Sonraki model','Келесі үлгі','Next model'],lang),
+  choose:local(['Выбрать пример','Örneği seç','Үлгіні таңдау','Choose model'],lang),
+  quote:local(['Рассчитать по моим размерам','Ölçüme göre fiyat al','Өлшемім бойынша есептеу','Request a custom quote'],lang),
+ };
  return <section className="mb-8 text-[#143652]">
   <nav className="mb-6 flex flex-wrap gap-2">{Object.keys(sections).map(key=><Link key={key} href={root+'/'+key} className={category===key?button:'rounded-xl border bg-white px-4 py-3 text-sm font-bold hover:border-teal-600'}>{label(key)}</Link>)}
    <Link className="rounded-xl border bg-white px-4 py-3 text-sm font-bold" href={lines+'/line-modules'}>{label('line-modules')}</Link>
@@ -64,20 +91,7 @@ export function LineCards({lang,category,sub}){
   {show && <>
    <h1 className="text-3xl font-extrabold">{!category?label('display-service'):label('serving-lines')}{detail?' · '+label(sub)+'-01':''}</h1>
    <Note lang={lang}/>
-   <div className={detail?'max-w-4xl':'grid gap-4 md:grid-cols-2 xl:grid-cols-4'}>
-    {series.map((key,i)=>{
-     if(detail && sub!==key) return null;
-     const parts=layouts[i], length=parts.reduce((n,[,w])=>n+w,0);
-     const model=label(key)+'-01';
-     return <article key={key} className="flex flex-col rounded-3xl border border-slate-200 bg-white p-5">
-      <div className="flex items-center justify-between gap-2"><h2 className="text-xl font-extrabold">{model}</h2><span className="text-sm font-bold text-teal-800">{length} {unit}</span></div>
-      <div className="my-5 flex h-14 gap-0.5 overflow-hidden rounded-lg" aria-hidden="true">{parts.map(([id,w],n)=><div key={id} style={{flex:w,background:['#647c88','#ad5939','#157468','#866438','#1b354c','#92443a','#387098','#714972'][id]}} className="grid place-items-center text-sm font-bold text-white">{n+1}</div>)}</div>
-      <p className="font-semibold">{local(captions[i],lang)}</p>
-      <ol className="my-4 grow text-sm text-slate-600">{parts.map(([id,w],n)=><li className="flex justify-between gap-2 border-b border-slate-100 py-2" key={id}><span>{n+1}. {local(modules[id],lang)}</span><span className="whitespace-nowrap tabular-nums">{w} {unit}</span></li>)}</ol>
-      {detail?<Quote model={model} lang={lang}/>:<Link href={lines+'/'+key} className={button}>{local(['Выбрать пример','Örneği seç','Үлгіні таңдау','Choose example'],lang)} →</Link>}
-     </article>;
-    })}
-   </div>
+   <ServingLineModelCarousel models={models} labels={carouselLabels} detail={detail}/>
    {detail && <Link className="mt-4 inline-block font-bold underline" href={lines}>← ECO · STANDARD · PRO · PREMIUM</Link>}
   </>}
  </section>;
